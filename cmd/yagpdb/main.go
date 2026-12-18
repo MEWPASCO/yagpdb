@@ -7,6 +7,8 @@ import (
 	"github.com/botlabs-gg/yagpdb/v2/common/featureflags"
 	"github.com/botlabs-gg/yagpdb/v2/common/prom"
 	"github.com/botlabs-gg/yagpdb/v2/common/run"
+	"github.com/botlabs-gg/yagpdb/v2/eventlog"      // AVARIA
+	"github.com/botlabs-gg/yagpdb/v2/invitetracker" // AVARIA
 	"github.com/botlabs-gg/yagpdb/v2/lib/confusables"
 	"github.com/botlabs-gg/yagpdb/v2/trivia"
 	"github.com/botlabs-gg/yagpdb/v2/twitch"
@@ -108,6 +110,8 @@ func main() {
 	personalizer.RegisterPlugin()
 	twitch.RegisterPlugin()
 	voiceroles.RegisterPlugin()
+	invitetracker.RegisterPlugin() // AVARIA
+	eventlog.RegisterPlugin()      // AVARIA
 
 	// Register confusables replacer
 	confusables.Init()
