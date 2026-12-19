@@ -44,7 +44,9 @@ func (p *Plugin) InitWeb() {
 	mux := goji.SubMux()
 	web.CPMux.Handle(pat.New("/"+pageURL+"/*"), mux)
 	web.CPMux.Handle(pat.New("/"+pageURL), mux)
-	mux.Use(web.RequirePermMW(discordgo.PermissionManageGuild))
+	// No bot permission check: this page only changes the dashboard, and access is already
+	// limited to server admins by CPMux. (RequirePermMW checks the *bot's* permissions and
+	// needs RequireBotMemberMW first, without it it always warns.)
 
 	mux.Handle(pat.Get(""), web.RenderHandler(handleGet, "cp_dashlayout"))
 	mux.Handle(pat.Get("/"), web.RenderHandler(handleGet, "cp_dashlayout"))
