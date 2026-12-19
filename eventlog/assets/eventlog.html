@@ -68,6 +68,13 @@
                             <div class="form-group">
                                 {{checkbox "ignore_bots" "eventlog-ignore-bots" "Ignore messages and voice activity from bots" .EventLogConfig.IgnoreBots}}
                             </div>
+                            <div class="form-group">
+                                {{checkbox "ignore_bot_actions" "eventlog-ignore-bot-actions" "Ignore server changes made by bots (e.g. temporary voice channels from a VC generator)" .EventLogConfig.IgnoreBotActions}}
+                            </div>
+                            <div class="form-group">
+                                {{checkbox "log_mod_actions" "eventlog-log-mod-actions" "Also log bans, unbans, kicks and timeouts" .EventLogConfig.LogModActions}}
+                                <p class="help-block">Off by default: the Moderation mod log channel already posts these.</p>
+                            </div>
                         </div>
                     </div>
                     <button type="submit" class="btn btn-primary btn-lg btn-block">Save</button>

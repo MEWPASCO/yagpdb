@@ -6,11 +6,14 @@ package eventlog
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 	"unicode/utf8"
 
+	"github.com/botlabs-gg/yagpdb/v2/bot"
 	"github.com/botlabs-gg/yagpdb/v2/common"
 	"github.com/botlabs-gg/yagpdb/v2/lib/discordgo"
+	"github.com/botlabs-gg/yagpdb/v2/lib/dstate"
 	"github.com/karlseguin/ccache"
 )
 
@@ -45,6 +48,12 @@ type Config struct {
 
 	IgnoredChannels []int64 `json:"ignored_channels" schema:"ignored_channels"`
 	IgnoreBots      bool    `json:"ignore_bots" schema:"ignore_bots"`
+
+	// Bans, unbans, kicks and timeouts are already posted by the moderation plugin's mod log,
+	// so they are left out unless this is on.
+	LogModActions bool `json:"log_mod_actions" schema:"log_mod_actions"`
+	// Skip server changes made by bots (e.g. temporary voice channels from a VC generator bot).
+	IgnoreBotActions bool `json:"ignore_bot_actions" schema:"ignore_bot_actions"`
 }
 
 func configKey(guildID int64) string { return "eventlog_config:" + discordgo.StrID(guildID) }
@@ -99,14 +108,14 @@ func cachedConfig(guildID int64) *Config {
 	return conf
 }
 
-// ---- embed helpers ----
+// ---- embed style (Elara-like: bot as author, emoji label lines, ▸ sub lines, "By" footer) ----
 
 const (
-	colorRed    = 0xE5484D
-	colorYellow = 0xF5B700
-	colorGreen  = 0x30A46C
-	colorBlue   = 0x3E8EF7
-	colorGrey   = 0x8B8D98
+	colorRed    = 0xED4245
+	colorYellow = 0xFEE75C
+	colorGreen  = 0x57F287
+	colorBlue   = 0x5865F2
+	colorPurple = 0x9B59B6
 )
 
 func trunc(s string, max int) string {
@@ -117,45 +126,131 @@ func trunc(s string, max int) string {
 	return string(r[:max-1]) + "…"
 }
 
-func field(name, value string, inline bool) *discordgo.MessageEmbedField {
-	if value == "" {
-		value = "*(empty)*"
-	}
-	return &discordgo.MessageEmbedField{Name: trunc(name, 256), Value: trunc(value, 1024), Inline: inline}
-}
-
-func userAuthor(u *discordgo.User) *discordgo.MessageEmbedAuthor {
-	if u == nil {
-		return nil
-	}
-	return &discordgo.MessageEmbedAuthor{Name: u.String(), IconURL: u.AvatarURL("128")}
-}
-
+// newEmbed starts a log embed with the bot itself as the author line, like Elara.
 func newEmbed(title string, color int) *discordgo.MessageEmbed {
-	return &discordgo.MessageEmbed{Title: title, Color: color, Timestamp: time.Now().UTC().Format(time.RFC3339)}
+	e := &discordgo.MessageEmbed{Title: title, Color: color, Timestamp: time.Now().UTC().Format(time.RFC3339)}
+	if u := common.BotUser; u != nil {
+		e.Author = &discordgo.MessageEmbedAuthor{Name: u.String(), IconURL: u.AvatarURL("64")}
+	}
+	return e
 }
 
-func idFooter(text string) *discordgo.MessageEmbedFooter {
-	return &discordgo.MessageEmbedFooter{Text: text}
+// body builds an embed description line by line.
+type body struct{ strings.Builder }
+
+func (b *body) line(format string, args ...any) *body {
+	if b.Len() > 0 {
+		b.WriteString("\n")
+	}
+	fmt.Fprintf(b, format, args...)
+	return b
+}
+
+// kv writes "emoji **Label:** value".
+func (b *body) kv(emoji, label, value string) *body {
+	return b.line("%s **%s:** %s", emoji, label, value)
+}
+
+// section writes a bold header followed by "▸ " lines.
+func (b *body) section(header string, lines ...string) *body {
+	b.line("")
+	b.line("**%s**", header)
+	for _, l := range lines {
+		b.line("▸ %s", l)
+	}
+	return b
+}
+
+// text writes a block of user text (message content) or a placeholder.
+func (b *body) text(s string) *body {
+	if strings.TrimSpace(s) == "" {
+		s = "*(no text)*"
+	}
+	return b.line("%s", trunc(s, 1500))
+}
+
+func userRef(u *discordgo.User) string {
+	if u == nil {
+		return "*unknown*"
+	}
+	return fmt.Sprintf("<@%d> `@%s` (%d)", u.ID, u.Username, u.ID)
+}
+
+func userIDRef(guildID, id int64) string {
+	if ms := bot.State.GetMember(guildID, id); ms != nil {
+		u := ms.User
+		return userRef(&u)
+	}
+	return fmt.Sprintf("<@%d> (%d)", id, id)
+}
+
+func channelRef(gs *dstate.GuildSet, id int64) string {
+	if gs != nil {
+		if cs := gs.GetChannelOrThread(id); cs != nil {
+			return fmt.Sprintf("<#%d> `#%s` (%d)", id, cs.Name, id)
+		}
+	}
+	return fmt.Sprintf("<#%d> (%d)", id, id)
+}
+
+func roleRef(gs *dstate.GuildSet, id int64) string {
+	if gs != nil {
+		if r := gs.GetRole(id); r != nil {
+			return fmt.Sprintf("<@&%d> `%s` (%d)", id, r.Name, id)
+		}
+	}
+	return fmt.Sprintf("<@&%d> (%d)", id, id)
 }
 
 func ts(t time.Time) string {
 	return fmt.Sprintf("<t:%d:f> (<t:%d:R>)", t.Unix(), t.Unix())
 }
 
-func sendEmbed(channelID int64, embed *discordgo.MessageEmbed, files ...*discordgo.File) {
+// footer shows "By: @name (id) · ID: x" with the actor's avatar, or just the ID.
+func footer(guildID, actorID int64, id string) *discordgo.MessageEmbedFooter {
+	f := &discordgo.MessageEmbedFooter{Text: "ID: " + id}
+	if actorID == 0 {
+		return f
+	}
+	if ms := bot.State.GetMember(guildID, actorID); ms != nil {
+		f.Text = fmt.Sprintf("By: @%s (%d) · ID: %s", ms.User.Username, actorID, id)
+		f.IconURL = ms.User.AvatarURL("64")
+	} else {
+		f.Text = fmt.Sprintf("By: %d · ID: %s", actorID, id)
+	}
+	return f
+}
+
+func avatarThumb(u *discordgo.User) *discordgo.MessageEmbedThumbnail {
+	if u == nil {
+		return nil
+	}
+	return &discordgo.MessageEmbedThumbnail{URL: u.AvatarURL("256")}
+}
+
+// logMessage is one log post: the embed, an optional "Jump to message" button and files.
+type logMessage struct {
+	embed *discordgo.MessageEmbed
+	jump  string
+	files []*discordgo.File
+}
+
+func (m logMessage) send(channelID int64) {
 	if channelID == 0 {
 		return
 	}
-	if embed.Description != "" {
-		embed.Description = trunc(embed.Description, 4000)
-	}
-	_, err := common.BotSession.ChannelMessageSendComplex(channelID, &discordgo.MessageSend{
-		Embeds:          []*discordgo.MessageEmbed{embed},
-		Files:           files,
+	m.embed.Description = trunc(m.embed.Description, 4000)
+	send := &discordgo.MessageSend{
+		Embeds:          []*discordgo.MessageEmbed{m.embed},
+		Files:           m.files,
 		AllowedMentions: discordgo.AllowedMentions{Parse: []discordgo.AllowedMentionType{}},
-	})
-	if err != nil {
+	}
+	if m.jump != "" {
+		send.Components = []discordgo.TopLevelComponent{discordgo.ActionsRow{Components: []discordgo.InteractiveComponent{
+			discordgo.Button{Label: "Jump To Message", Style: discordgo.LinkButton, URL: m.jump},
+		}}}
+	}
+	if _, err := common.BotSession.ChannelMessageSendComplex(channelID, send); err != nil {
 		logger.WithError(err).WithField("channel", channelID).Warn("eventlog: failed sending log embed")
 	}
 }
