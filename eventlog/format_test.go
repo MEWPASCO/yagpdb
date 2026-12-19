@@ -51,7 +51,7 @@ func TestLayout(t *testing.T) {
 	l.field("Member", userRef(u)).field("From", "<#1>").field("To", "<#2>").field("Empty", "")
 	l.id("User", 5)
 	e := l.embed()
-	want := "**Member:** <@5>\n-# @mewpasco · 5\n**From:** <#1>\n**To:** <#2>"
+	want := "**Member:** <@5>\n-# @mewpasco · 5" + rowGap + "**From:** <#1>" + rowGap + "**To:** <#2>"
 	if e.Description != want {
 		t.Errorf("description %q, want %q", e.Description, want)
 	}
@@ -86,6 +86,25 @@ func TestMovePairing(t *testing.T) {
 	noteMove(1, 0, 7, 1)
 	if claimMove(1, 0) != 7 {
 		t.Error("disconnect pairing wrong")
+	}
+}
+
+func TestHop(t *testing.T) {
+	h := &voiceHop{from: 0, to: 50}
+	holdHop(1, 2, h)
+	if takeHop(1, 2, 51) != nil {
+		t.Error("wrong channel merged")
+	}
+	if takeHop(1, 2, 50) != h {
+		t.Error("hop not merged")
+	}
+	if releaseHop(1, 2, h) {
+		t.Error("merged hop would be posted twice")
+	}
+	h2 := &voiceHop{to: 60}
+	holdHop(1, 2, h2)
+	if !releaseHop(1, 2, h2) {
+		t.Error("unmerged hop not posted")
 	}
 }
 

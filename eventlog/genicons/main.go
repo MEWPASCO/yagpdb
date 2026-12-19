@@ -175,7 +175,10 @@ func main() {
 		glyph := image.NewRGBA(image.Rect(0, 0, size, size))
 		drawGlyph(glyph, big, ic.glyph, grey, 56, 58)
 		img := outline(glyph, 6)
-
+		if ic.glyph == faHashtag {
+			// the # is made of thin bars already: an outline doubles them, so just slim it
+			img = erode(glyph, 3)
+		}
 		// badge: cut a transparent gap, then a coloured ring with a coloured glyph
 		cx, cy, r := 96.0, 96.0, 25.0
 		circle(img, cx, cy, r+5, color.RGBA{}, true)
@@ -272,4 +275,41 @@ func check(err error) {
 	if err != nil {
 		panic(err)
 	}
+}
+
+// erode makes a glyph's strokes thinner by about width pixels on each side.
+func erode(src *image.RGBA, width int) *image.RGBA {
+	b := src.Bounds()
+	dst := image.NewRGBA(b)
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			a := src.RGBAAt(x, y).A
+			if a == 0 {
+				continue
+			}
+			minA := a
+			for dy := -width; dy <= width && minA > 0; dy++ {
+				for dx := -width; dx <= width; dx++ {
+					if dx*dx+dy*dy > width*width {
+						continue
+					}
+					p := image.Point{x + dx, y + dy}
+					var na uint8
+					if p.In(b) {
+						na = src.RGBAAt(p.X, p.Y).A
+					}
+					if na < minA {
+						minA = na
+					}
+				}
+			}
+			if minA == 0 {
+				continue
+			}
+			c := src.RGBAAt(x, y)
+			k := float64(minA) / float64(a)
+			dst.SetRGBA(x, y, color.RGBA{uint8(float64(c.R) * k), uint8(float64(c.G) * k), uint8(float64(c.B) * k), minA})
+		}
+	}
+	return dst
 }

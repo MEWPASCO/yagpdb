@@ -88,7 +88,7 @@ func (l *logEntry) embed() *discordgo.MessageEmbed {
 	e := &discordgo.MessageEmbed{
 		Title:       l.title,
 		Color:       l.color,
-		Description: trunc(strings.Join(l.lines, "\n"), 4000),
+		Description: trunc(strings.Join(l.lines, rowGap), 4000),
 		Timestamp:   time.Now().UTC().Format(time.RFC3339),
 	}
 	if l.actor != nil {
@@ -188,7 +188,17 @@ func userIDRef(guildID, id int64) string {
 	return fmt.Sprintf("<@%d>", id) + sub("", id)
 }
 
+// channelRef: the mention with only the ID underneath; the mention already shows the name.
 func channelRef(gs *dstate.GuildSet, id int64) string {
+	if id == 0 {
+		return ""
+	}
+	return fmt.Sprintf("<#%d>", id) + sub("", id)
+}
+
+// namedChannelRef also writes the name underneath, for channels that may be gone soon
+// (temporary voice channels): the mention then turns into "#unknown", the name stays.
+func namedChannelRef(gs *dstate.GuildSet, id int64) string {
 	if id == 0 {
 		return ""
 	}
@@ -200,6 +210,9 @@ func channelRef(gs *dstate.GuildSet, id int64) string {
 	}
 	return fmt.Sprintf("<#%d>", id) + sub(name, id)
 }
+
+// rowGap goes between rows: a small empty line, so the rows don't sit squashed together.
+const rowGap = "\n-# \u200b\n"
 
 func roleRef(gs *dstate.GuildSet, id int64) string {
 	name := ""

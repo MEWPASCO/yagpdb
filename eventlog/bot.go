@@ -392,7 +392,7 @@ func handleVoiceState(evt *eventsystem.EventData) (retry bool, err error) {
 		}
 	}
 	// copy channel names now: a temporary voice channel may be deleted a moment later
-	oldRef, newRef := channelRef(gs, oldChannel), channelRef(gs, newChannel)
+	oldRef, newRef := namedChannelRef(gs, oldChannel), namedChannelRef(gs, newChannel)
 
 	go func() {
 		if user == nil {
@@ -408,6 +408,35 @@ func handleVoiceState(evt *eventsystem.EventData) (retry bool, err error) {
 		if oldChannel != 0 {
 			time.Sleep(pairWait)
 			movedBy = claimMove(vs.GuildID, newChannel)
+		}
+
+		// moved straight out of the channel they just joined (VC generator): one post
+		if movedBy != 0 && newChannel != 0 {
+			if hop := takeHop(vs.GuildID, vs.UserID, oldChannel); hop != nil {
+				var l *logEntry
+				if hop.from == 0 {
+					l = newLog("voice_join", "Voice Joined", colorGreen)
+					l.field("Member", member).field("Channel", newRef)
+				} else {
+					l = newLog("voice_switch", "Voice Switched", colorPurple)
+					l.field("Member", member).field("From", hop.fromRef).field("To", newRef)
+				}
+				l.field("Via", hop.toRef)
+				l.field("Moved by", userIDRef(vs.GuildID, movedBy))
+				l.by(user)
+				l.send(conf.VoiceChannel)
+				return
+			}
+		}
+
+		// a join/switch of their own: wait a moment in case a bot moves them on
+		if movedBy == 0 && newChannel != 0 {
+			hop := &voiceHop{from: oldChannel, to: newChannel, fromRef: oldRef, toRef: newRef}
+			holdHop(vs.GuildID, vs.UserID, hop)
+			time.Sleep(hopWait)
+			if !releaseHop(vs.GuildID, vs.UserID, hop) {
+				return // posted together with the move
+			}
 		}
 
 		var l *logEntry

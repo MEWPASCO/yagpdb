@@ -57,3 +57,54 @@ func prune(list []*pendingMove) []*pendingMove {
 	}
 	return out
 }
+
+// ---- generator hops ----
+//
+// Joining a "join to create" channel (Astro's VC-Generator) gives two voice events a
+// second apart: you join the generator, then the bot moves you into your new channel.
+// A join/switch is held for hopWait; if the member is moved out of that channel by
+// someone else meanwhile, both are posted as one entry ("via VC-Generator").
+
+const hopWait = 4 * time.Second
+
+type voiceHop struct {
+	from, to       int64
+	fromRef, toRef string
+	taken          bool
+}
+
+var (
+	hopsMu sync.Mutex
+	hops   = map[[2]int64]*voiceHop{} // guild, user -> last self-made join/switch
+)
+
+func holdHop(guildID, userID int64, h *voiceHop) {
+	hopsMu.Lock()
+	hops[[2]int64{guildID, userID}] = h
+	hopsMu.Unlock()
+}
+
+// releaseHop reports whether h should still be posted on its own (nobody merged it).
+func releaseHop(guildID, userID int64, h *voiceHop) bool {
+	hopsMu.Lock()
+	defer hopsMu.Unlock()
+	key := [2]int64{guildID, userID}
+	if hops[key] == h {
+		delete(hops, key)
+	}
+	return !h.taken
+}
+
+// takeHop returns the held join/switch into channelID, if there is one, and marks it merged.
+func takeHop(guildID, userID, channelID int64) *voiceHop {
+	hopsMu.Lock()
+	defer hopsMu.Unlock()
+	key := [2]int64{guildID, userID}
+	h := hops[key]
+	if h == nil || h.taken || h.to != channelID {
+		return nil
+	}
+	h.taken = true
+	delete(hops, key)
+	return h
+}
