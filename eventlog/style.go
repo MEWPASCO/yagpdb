@@ -61,7 +61,7 @@ func (l *logEntry) by(u *discordgo.User) *logEntry {
 // field adds "**Label:** value"; empty values are skipped.
 func (l *logEntry) field(label, value string) *logEntry {
 	if value != "" {
-		l.lines = append(l.lines, "**"+label+":** "+value)
+		l.lines = append(l.lines, rowStart(label)+value)
 	}
 	return l
 }
@@ -73,7 +73,7 @@ func (l *logEntry) quote(label, text string) *logEntry {
 		text = "*(no text)*"
 	}
 	text = trunc(text, 1000)
-	l.lines = append(l.lines, "**"+label+":**\n> "+strings.ReplaceAll(text, "\n", "\n> "))
+	l.lines = append(l.lines, strings.TrimSpace(rowStart(label))+"\n> "+strings.ReplaceAll(text, "\n", "\n> "))
 	return l
 }
 
@@ -148,12 +148,21 @@ func displayName(u *discordgo.User) string {
 	return u.Username
 }
 
-// userRef: mention plus the username, which stays readable after they leave.
+// Mentions get a small grey line underneath with the plain name and ID, so the log
+// stays readable after a member leaves or a channel/role is deleted (the mention then
+// shows as "unknown"). The line also spaces the rows out a bit.
+func sub(name string, id int64) string {
+	if name == "" {
+		return fmt.Sprintf("\n-# %d", id)
+	}
+	return fmt.Sprintf("\n-# %s · %d", name, id)
+}
+
 func userRef(u *discordgo.User) string {
 	if u == nil {
 		return ""
 	}
-	return fmt.Sprintf("<@%d> `@%s`", u.ID, u.Username)
+	return fmt.Sprintf("<@%d>", u.ID) + sub("@"+u.Username, u.ID)
 }
 
 // lookupUser finds a member in the state, asking Discord if needed.
@@ -176,29 +185,48 @@ func userIDRef(guildID, id int64) string {
 	if u := lookupUser(guildID, id); u != nil {
 		return userRef(u)
 	}
-	return fmt.Sprintf("<@%d>", id)
+	return fmt.Sprintf("<@%d>", id) + sub("", id)
 }
 
-// channelRef is the channel mention. Pass named=true where the channel may be gone later
-// (temporary voice channels): the mention then turns into #unknown, the name stays.
-func channelRef(gs *dstate.GuildSet, id int64, named bool) string {
+func channelRef(gs *dstate.GuildSet, id int64) string {
 	if id == 0 {
 		return ""
 	}
-	if named && gs != nil {
+	name := ""
+	if gs != nil {
 		if cs := gs.GetChannelOrThread(id); cs != nil {
-			return fmt.Sprintf("<#%d> `%s`", id, cs.Name)
+			name = "#" + cs.Name
 		}
 	}
-	return fmt.Sprintf("<#%d>", id)
+	return fmt.Sprintf("<#%d>", id) + sub(name, id)
 }
 
-func roleRef(id int64) string { return fmt.Sprintf("<@&%d>", id) }
+func roleRef(gs *dstate.GuildSet, id int64) string {
+	name := ""
+	if gs != nil {
+		if r := gs.GetRole(id); r != nil {
+			name = "@" + r.Name
+		}
+	}
+	return fmt.Sprintf("<@&%d>", id) + sub(name, id)
+}
 
+// goneRef is for something that was just deleted: no mention, the old name and the ID.
+func goneRef(name string, id int64) string {
+	return "`" + name + "`" + sub("deleted", id)
+}
 func ts(t time.Time) string {
 	return fmt.Sprintf("<t:%d:f> (<t:%d:R>)", t.Unix(), t.Unix())
 }
 
 func jumpLink(guildID, channelID, messageID int64) string {
 	return fmt.Sprintf("https://discord.com/channels/%d/%d/%d", guildID, channelID, messageID)
+}
+
+// rowStart is the start of a row: the small icon (if uploaded) and the bold label.
+func rowStart(label string) string {
+	if e := lineEmoji(label); e != "" {
+		return e + " **" + label + ":** "
+	}
+	return "**" + label + ":** "
 }

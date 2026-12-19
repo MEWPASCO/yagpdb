@@ -91,6 +91,22 @@ func handleAuditLogEntry(evt *eventsystem.EventData) (retry bool, err error) {
 	if !ok {
 		return false, nil
 	}
+	if action == discordgo.AuditLogActionMemberMove || action == discordgo.AuditLogActionMemberDisconnect {
+		// not posted on its own: the voice log pairs it with the member it happened to
+		var channelID int64
+		count := 1
+		if opts := entry.Options; opts != nil {
+			if action == discordgo.AuditLogActionMemberMove {
+				channelID = parseID(opts.ChannelID)
+			}
+			if n := int(parseID(opts.Count)); n > 0 {
+				count = n
+			}
+		}
+		noteMove(entry.GuildID, channelID, entry.UserID, count)
+		return false, nil
+	}
+
 	gs := guild(entry.GuildID)
 	actor := lookupUser(entry.GuildID, entry.UserID)
 
@@ -151,7 +167,6 @@ func handleAuditLogEntry(evt *eventsystem.EventData) (retry bool, err error) {
 	if actor == nil && entry.UserID != 0 {
 		l.field("By", fmt.Sprintf("<@%d>", entry.UserID))
 	}
-	writeIDs(l, info, entry)
 	l.send(target)
 	return false, nil
 }
@@ -162,39 +177,32 @@ func writeTarget(l *logEntry, gs *dstate.GuildSet, info actionInfo, entry *disco
 	switch info.kind {
 	case kindChannel:
 		if info.verb == verbDelete {
-			l.field("Channel", "`#"+changeName(changes)+"`")
+			l.field("Channel", goneRef("#"+changeName(changes), entry.TargetID))
 		} else {
-			l.field("Channel", channelRef(gs, entry.TargetID, false))
+			l.field("Channel", channelRef(gs, entry.TargetID))
 		}
 		if opts != nil && opts.ID != "" {
 			if opts.RoleName != "" {
-				l.field("For", "<@&"+opts.ID+">")
+				l.field("For", roleRef(gs, parseID(opts.ID)))
 			} else {
 				l.field("For", userIDRef(entry.GuildID, parseID(opts.ID)))
 			}
 		}
 	case kindRole:
 		if info.verb == verbDelete {
-			l.field("Role", "`@"+changeName(changes)+"`")
+			l.field("Role", goneRef("@"+changeName(changes), entry.TargetID))
 		} else {
-			l.field("Role", roleRef(entry.TargetID))
+			l.field("Role", roleRef(gs, entry.TargetID))
 		}
 	case kindMember:
 		if entry.TargetID != 0 {
 			l.field("Member", userIDRef(entry.GuildID, entry.TargetID))
 		}
 		if opts != nil && opts.ChannelID != "" {
-			l.field("Channel", "<#"+opts.ChannelID+">")
+			l.field("Channel", channelRef(gs, parseID(opts.ChannelID)))
 		}
 		if opts != nil && opts.MembersRemoved != "" {
 			l.field("Members removed", opts.MembersRemoved)
-		}
-	case kindVoice:
-		if opts != nil && opts.ChannelID != "" {
-			l.field("Channel", channelRef(gs, parseID(opts.ChannelID), true))
-		}
-		if opts != nil && opts.Count != "" {
-			l.field("Members", opts.Count)
 		}
 	case kindOther:
 		if name := changeName(changes); name != "?" {
@@ -204,21 +212,6 @@ func writeTarget(l *logEntry, gs *dstate.GuildSet, info actionInfo, entry *disco
 			l.field("Code", "`"+code+"`")
 		}
 	}
-}
-
-func writeIDs(l *logEntry, info actionInfo, entry *discordgo.AuditLogEntry) {
-	label := "Target"
-	switch info.kind {
-	case kindChannel:
-		label = "Channel"
-	case kindRole:
-		label = "Role"
-	case kindMember:
-		label = "User"
-	case kindServer:
-		return
-	}
-	l.id(label, entry.TargetID)
 }
 
 // changeName finds the name in the changes (new value, or old one on deletes).
@@ -391,7 +384,7 @@ func auditValue(gs *dstate.GuildSet, key string, v any) string {
 		if key == "parent_id" || strings.HasSuffix(key, "channel_id") {
 			var id int64
 			if _, err := fmt.Sscan(t, &id); err == nil && id != 0 {
-				return channelRef(gs, id, false)
+				return fmt.Sprintf("<#%d>", id)
 			}
 		}
 		if key == "permissions" || key == "allow" || key == "deny" {

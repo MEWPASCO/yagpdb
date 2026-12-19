@@ -51,7 +51,7 @@ func TestLayout(t *testing.T) {
 	l.field("Member", userRef(u)).field("From", "<#1>").field("To", "<#2>").field("Empty", "")
 	l.id("User", 5)
 	e := l.embed()
-	want := "**Member:** <@5> `@mewpasco`\n**From:** <#1>\n**To:** <#2>"
+	want := "**Member:** <@5>\n-# @mewpasco · 5\n**From:** <#1>\n**To:** <#2>"
 	if e.Description != want {
 		t.Errorf("description %q, want %q", e.Description, want)
 	}
@@ -62,6 +62,30 @@ func TestLayout(t *testing.T) {
 	q.quote("Content", "line1\nline2")
 	if q.lines[0] != "**Content:**\n> line1\n> line2" {
 		t.Errorf("quote %q", q.lines[0])
+	}
+}
+
+func TestLineIcons(t *testing.T) {
+	for _, label := range []string{"Member", "Channel", "Reason", "something new"} {
+		if _, err := lineIconFS.ReadFile("assets/lineicons/" + lineIconFor(label) + ".png"); err != nil {
+			t.Errorf("%s: %v", label, err)
+		}
+	}
+	for _, n := range []string{"user", "users", "hashtag", "clock", "calendar", "comment", "comments", "clip", "image", "signin", "arrow", "envelope", "tag", "info", "shield", "check", "times", "folder", "layers", "volume", "pen", "dot"} {
+		if _, err := lineIconFS.ReadFile("assets/lineicons/" + n + ".png"); err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+func TestMovePairing(t *testing.T) {
+	noteMove(1, 10, 99, 2)
+	if claimMove(1, 11) != 0 || claimMove(1, 10) != 99 || claimMove(1, 10) != 99 || claimMove(1, 10) != 0 {
+		t.Error("move pairing wrong")
+	}
+	noteMove(1, 0, 7, 1)
+	if claimMove(1, 0) != 7 {
+		t.Error("disconnect pairing wrong")
 	}
 }
 

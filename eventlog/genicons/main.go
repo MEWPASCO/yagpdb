@@ -115,6 +115,35 @@ var icons = []icon{
 	{"unpin", faThumbtack, bMinus, blue},
 }
 
+// line icon name (also the emoji name, keep in sync with lineIconFor in style.go) -> glyph
+var lineIcons = map[string]rune{
+	"user":      0xf007,
+	"users":     0xf0c0,
+	"userplus":  0xf234,
+	"hashtag":   0xf292,
+	"clock":     0xf017,
+	"calendar":  0xf073,
+	"comment":   0xf075,
+	"comments":  0xf086,
+	"clip":      0xf0c6,
+	"image":     0xf03e,
+	"arrow":     0xf061,
+	"envelope":  0xf0e0,
+	"tag":       0xf02b,
+	"info":      0xf05a,
+	"shield":    0xf3ed,
+	"folder":    0xf07b,
+	"layers":    0xf5fd,
+	"volume":    0xf028,
+	"pen":       0xf304,
+	"link":      0xf0c1,
+	"check":     0xf00c,
+	"times":     0xf00d,
+	"dot":       0xf0da, // caret, the default
+	"signin":    0xf2f6,
+	"hourglass": 0xf254,
+}
+
 func main() {
 	data, err := os.ReadFile("frontend/static/vendorr/font-awesome/webfonts/fa-solid-900.ttf")
 	check(err)
@@ -122,26 +151,82 @@ func main() {
 	check(err)
 	big, err := opentype.NewFace(f, &opentype.FaceOptions{Size: 82, DPI: 72, Hinting: font.HintingFull})
 	check(err)
-	small, err := opentype.NewFace(f, &opentype.FaceOptions{Size: 26, DPI: 72, Hinting: font.HintingFull})
+	small, err := opentype.NewFace(f, &opentype.FaceOptions{Size: 22, DPI: 72, Hinting: font.HintingFull})
 	check(err)
+
+	// small line icons, uploaded as the bot's own emojis and put in front of each row
+	lineFace, err := opentype.NewFace(f, &opentype.FaceOptions{Size: 46, DPI: 72, Hinting: font.HintingFull})
+	check(err)
+	lineOut := "eventlog/assets/lineicons"
+	check(os.MkdirAll(lineOut, 0o755))
+	for name, r := range lineIcons {
+		img := image.NewRGBA(image.Rect(0, 0, 64, 64))
+		drawGlyph(img, lineFace, r, grey, 32, 32)
+		w, err := os.Create(filepath.Join(lineOut, name+".png"))
+		check(err)
+		check(png.Encode(w, img))
+		w.Close()
+	}
 
 	out := "eventlog/assets/icons"
 	check(os.MkdirAll(out, 0o755))
 	for _, ic := range icons {
-		img := image.NewRGBA(image.Rect(0, 0, size, size))
-		// main glyph, a bit up and left so the badge has room
-		drawGlyph(img, big, ic.glyph, grey, 56, 58)
-		// badge: cut a transparent ring, then a filled circle with a white glyph
+		// main glyph as an outline: draw it solid on its own layer, then hollow it out
+		glyph := image.NewRGBA(image.Rect(0, 0, size, size))
+		drawGlyph(glyph, big, ic.glyph, grey, 56, 58)
+		img := outline(glyph, 6)
+
+		// badge: cut a transparent gap, then a coloured ring with a coloured glyph
 		cx, cy, r := 96.0, 96.0, 25.0
-		circle(img, cx, cy, r+7, color.RGBA{}, true)
+		circle(img, cx, cy, r+5, color.RGBA{}, true)
 		circle(img, cx, cy, r, ic.color, false)
-		drawGlyph(img, small, ic.badge, white, int(cx), int(cy))
+		circle(img, cx, cy, r-5, color.RGBA{}, true)
+		drawGlyph(img, small, ic.badge, ic.color, int(cx), int(cy))
 
 		w, err := os.Create(filepath.Join(out, ic.name+".png"))
 		check(err)
 		check(png.Encode(w, img))
 		w.Close()
 	}
+}
+
+// outline keeps only the edge of a glyph, about width pixels thick.
+func outline(src *image.RGBA, width int) *image.RGBA {
+	b := src.Bounds()
+	dst := image.NewRGBA(b)
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			a := src.RGBAAt(x, y).A
+			if a == 0 {
+				continue
+			}
+			// erosion: the smallest alpha within the radius
+			minA := a
+			for dy := -width; dy <= width && minA > 0; dy++ {
+				for dx := -width; dx <= width; dx++ {
+					if dx*dx+dy*dy > width*width {
+						continue
+					}
+					p := image.Point{x + dx, y + dy}
+					var na uint8
+					if p.In(b) {
+						na = src.RGBAAt(p.X, p.Y).A
+					}
+					if na < minA {
+						minA = na
+						if minA == 0 {
+							break
+						}
+					}
+				}
+			}
+			keep := float64(a-minA) / 255
+			c := src.RGBAAt(x, y)
+			k := keep / (float64(a) / 255)
+			dst.SetRGBA(x, y, color.RGBA{uint8(float64(c.R) * k), uint8(float64(c.G) * k), uint8(float64(c.B) * k), a - minA})
+		}
+	}
+	return dst
 }
 
 // drawGlyph draws r centred on (cx, cy).

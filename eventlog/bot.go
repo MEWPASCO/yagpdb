@@ -41,6 +41,7 @@ func (p *Plugin) BotInit() {
 	}, nil)
 
 	go cleanupArchive()
+	go syncEmojis()
 }
 
 // guild looks the server up in the bot's state. evt.GS is not filled in for every event type
@@ -97,7 +98,7 @@ func handleMessageUpdate(evt *eventsystem.EventData) (retry bool, err error) {
 	go func() {
 		l := newLog("message_edit", "Message Edited", colorYellow).by(&author)
 		l.field("Author", userRef(&author))
-		l.field("Channel", channelRef(gs, mu.ChannelID, false))
+		l.field("Channel", channelRef(gs, mu.ChannelID))
 		l.field("Sent", ts(bot.SnowflakeToTime(mu.ID)))
 		if old != nil {
 			l.quote("Before", old.Content)
@@ -105,7 +106,7 @@ func handleMessageUpdate(evt *eventsystem.EventData) (retry bool, err error) {
 			l.field("Before", notCached)
 		}
 		l.quote("After", mu.Content)
-		l.id("User", author.ID).id("Message", mu.ID)
+		l.id("Message", mu.ID)
 		l.jump = jumpLink(mu.GuildID, mu.ChannelID, mu.ID)
 		l.send(conf.MessageChannel)
 	}()
@@ -133,13 +134,13 @@ func handleMessageDelete(evt *eventsystem.EventData) (retry bool, err error) {
 	go func() {
 		l := newLog("message_delete", "Message Deleted", colorRed)
 		if m == nil {
-			l.field("Channel", channelRef(gs, md.ChannelID, false))
+			l.field("Channel", channelRef(gs, md.ChannelID))
 			l.field("Content", notCached)
 		} else {
 			author := m.Author
 			l.by(&author)
 			l.field("Author", userRef(&author))
-			l.field("Channel", channelRef(gs, md.ChannelID, false))
+			l.field("Channel", channelRef(gs, md.ChannelID))
 			l.field("Sent", ts(m.ParsedCreatedAt))
 			l.quote("Content", m.Content)
 			if len(m.Attachments) > 0 {
@@ -152,7 +153,6 @@ func handleMessageDelete(evt *eventsystem.EventData) (retry bool, err error) {
 			if link := archivedImages(md.ID); link != "" {
 				l.field("Saved copy", "[open saved images]("+link+")")
 			}
-			l.id("User", author.ID)
 		}
 		l.id("Message", md.ID)
 		l.send(conf.MessageChannel)
@@ -184,9 +184,8 @@ func handleBulkDelete(evt *eventsystem.EventData) (retry bool, err error) {
 			}
 		}
 		l := newLog("message_bulk", "Messages Bulk Deleted", colorRed)
-		l.field("Channel", channelRef(gs, bd.ChannelID, false))
+		l.field("Channel", channelRef(gs, bd.ChannelID))
 		l.field("Messages", fmt.Sprintf("%d (%d cached, see the file)", len(bd.Messages), len(cached)))
-		l.id("Channel", bd.ChannelID)
 		if buf.Len() > 0 {
 			l.files = append(l.files, &discordgo.File{Name: fmt.Sprintf("deleted-%d.txt", bd.ChannelID), ContentType: "text/plain", Reader: &buf})
 		}
@@ -314,7 +313,6 @@ func handleMemberAdd(evt *eventsystem.EventData) (retry bool, err error) {
 	if gs := guild(ma.GuildID); gs != nil {
 		l.field("Members", fmt.Sprintf("%d", gs.MemberCount))
 	}
-	l.id("User", u.ID)
 	l.send(conf.MemberChannel)
 	return false, nil
 }
@@ -347,14 +345,13 @@ func handleMemberRemove(evt *eventsystem.EventData) (retry bool, err error) {
 		if len(roles) > 0 {
 			var parts []string
 			for _, r := range roles {
-				parts = append(parts, roleRef(r))
+				parts = append(parts, fmt.Sprintf("<@&%d>", r))
 			}
 			l.field("Roles", strings.Join(parts, " "))
 		}
 		if memberCount > 0 {
 			l.field("Members", fmt.Sprintf("%d", memberCount))
 		}
-		l.id("User", u.ID)
 		l.send(conf.MemberChannel)
 	}()
 	return false, nil
@@ -395,7 +392,7 @@ func handleVoiceState(evt *eventsystem.EventData) (retry bool, err error) {
 		}
 	}
 	// copy channel names now: a temporary voice channel may be deleted a moment later
-	oldRef, newRef := channelRef(gs, oldChannel, true), channelRef(gs, newChannel, true)
+	oldRef, newRef := channelRef(gs, oldChannel), channelRef(gs, newChannel)
 
 	go func() {
 		if user == nil {
@@ -405,8 +402,22 @@ func handleVoiceState(evt *eventsystem.EventData) (retry bool, err error) {
 		if user != nil {
 			member = userRef(user)
 		}
+
+		// was this done by someone else? (see voicemoves.go)
+		var movedBy int64
+		if oldChannel != 0 {
+			time.Sleep(pairWait)
+			movedBy = claimMove(vs.GuildID, newChannel)
+		}
+
 		var l *logEntry
 		switch {
+		case movedBy != 0 && newChannel == 0:
+			l = newLog("voice_disconnect", "Member Disconnected", colorRed)
+			l.field("Member", member).field("Channel", oldRef)
+		case movedBy != 0:
+			l = newLog("voice_move", "Member Moved", colorPurple)
+			l.field("Member", member).field("From", oldRef).field("To", newRef)
 		case oldChannel == 0:
 			l = newLog("voice_join", "Voice Joined", colorGreen)
 			l.field("Member", member).field("Channel", newRef)
@@ -417,8 +428,12 @@ func handleVoiceState(evt *eventsystem.EventData) (retry bool, err error) {
 			l = newLog("voice_switch", "Voice Switched", colorPurple)
 			l.field("Member", member).field("From", oldRef).field("To", newRef)
 		}
-		l.by(user)
-		l.id("User", vs.UserID)
+		if movedBy != 0 {
+			// top line is who did it, as everywhere else
+			l.by(lookupUser(vs.GuildID, movedBy))
+		} else {
+			l.by(user)
+		}
 		l.send(conf.VoiceChannel)
 	}()
 	return false, nil
