@@ -2,7 +2,6 @@ package eventlog
 
 import (
 	"bytes"
-	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
@@ -96,24 +95,19 @@ func handleMessageUpdate(evt *eventsystem.EventData) (retry bool, err error) {
 	author := *mu.Author
 
 	go func() {
-		e := newEmbed("Message Updated", colorYellow)
-		var b body
-		b.kv("👤", "Author", userRef(&author))
-		b.kv("#️⃣", "Channel", channelRef(gs, mu.ChannelID))
-		b.kv("👁️", "Created", ts(bot.SnowflakeToTime(mu.ID)))
-		before := notCached
+		l := newLog("message_edit", "Message Edited", colorYellow).by(&author)
+		l.field("Author", userRef(&author))
+		l.field("Channel", channelRef(gs, mu.ChannelID, false))
+		l.field("Sent", ts(bot.SnowflakeToTime(mu.ID)))
 		if old != nil {
-			before = trunc(old.Content, 1000)
+			l.quote("Before", old.Content)
+		} else {
+			l.field("Before", notCached)
 		}
-		b.line("")
-		b.line("**Before**")
-		b.text(before)
-		b.line("")
-		b.line("**After**")
-		b.text(trunc(mu.Content, 1000))
-		e.Description = b.String()
-		e.Footer = footer(mu.GuildID, 0, discordgo.StrID(mu.ID))
-		logMessage{embed: e, jump: jumpLink(mu.GuildID, mu.ChannelID, mu.ID)}.send(conf.MessageChannel)
+		l.quote("After", mu.Content)
+		l.id("User", author.ID).id("Message", mu.ID)
+		l.jump = jumpLink(mu.GuildID, mu.ChannelID, mu.ID)
+		l.send(conf.MessageChannel)
 	}()
 	return false, nil
 }
@@ -137,33 +131,31 @@ func handleMessageDelete(evt *eventsystem.EventData) (retry bool, err error) {
 	}
 
 	go func() {
-		e := newEmbed("Message Deleted", colorRed)
-		var b body
+		l := newLog("message_delete", "Message Deleted", colorRed)
 		if m == nil {
-			b.line(notCached)
-			b.line("")
-			b.kv("#️⃣", "Channel", channelRef(gs, md.ChannelID))
+			l.field("Channel", channelRef(gs, md.ChannelID, false))
+			l.field("Content", notCached)
 		} else {
 			author := m.Author
-			b.text(m.Content)
-			b.line("")
-			b.kv("👤", "Author", userRef(&author))
-			b.kv("#️⃣", "Channel", channelRef(gs, md.ChannelID))
-			b.kv("👁️", "Created", ts(m.ParsedCreatedAt))
+			l.by(&author)
+			l.field("Author", userRef(&author))
+			l.field("Channel", channelRef(gs, md.ChannelID, false))
+			l.field("Sent", ts(m.ParsedCreatedAt))
+			l.quote("Content", m.Content)
 			if len(m.Attachments) > 0 {
 				var names []string
 				for _, a := range m.Attachments {
 					names = append(names, "`"+a.Filename+"`")
 				}
-				b.kv("📎", "Attachments", strings.Join(names, ", "))
+				l.field("Attachments", strings.Join(names, ", "))
 			}
 			if link := archivedImages(md.ID); link != "" {
-				b.kv("🖼️", "Saved copy", "[Open saved images]("+link+")")
+				l.field("Saved copy", "[open saved images]("+link+")")
 			}
+			l.id("User", author.ID)
 		}
-		e.Description = b.String()
-		e.Footer = footer(md.GuildID, 0, discordgo.StrID(md.ID))
-		logMessage{embed: e}.send(conf.MessageChannel)
+		l.id("Message", md.ID)
+		l.send(conf.MessageChannel)
 	}()
 	return false, nil
 }
@@ -191,17 +183,14 @@ func handleBulkDelete(evt *eventsystem.EventData) (retry bool, err error) {
 				fmt.Fprintf(&buf, "    attachment: %s\n", a.Filename)
 			}
 		}
-		e := newEmbed("Messages Bulk Deleted", colorRed)
-		var b body
-		b.kv("#️⃣", "Channel", channelRef(gs, bd.ChannelID))
-		b.kv("🗑️", "Deleted", fmt.Sprintf("%d messages (%d cached, see the file)", len(bd.Messages), len(cached)))
-		e.Description = b.String()
-		e.Footer = footer(bd.GuildID, 0, discordgo.StrID(bd.ChannelID))
-		var files []*discordgo.File
+		l := newLog("message_bulk", "Messages Bulk Deleted", colorRed)
+		l.field("Channel", channelRef(gs, bd.ChannelID, false))
+		l.field("Messages", fmt.Sprintf("%d (%d cached, see the file)", len(bd.Messages), len(cached)))
+		l.id("Channel", bd.ChannelID)
 		if buf.Len() > 0 {
-			files = append(files, &discordgo.File{Name: fmt.Sprintf("deleted-%d.txt", bd.ChannelID), ContentType: "text/plain", Reader: &buf})
+			l.files = append(l.files, &discordgo.File{Name: fmt.Sprintf("deleted-%d.txt", bd.ChannelID), ContentType: "text/plain", Reader: &buf})
 		}
-		logMessage{embed: e, files: files}.send(conf.MessageChannel)
+		l.send(conf.MessageChannel)
 	}()
 	return false, nil
 }
@@ -308,29 +297,25 @@ func handleMemberAdd(evt *eventsystem.EventData) (retry bool, err error) {
 		return false, nil
 	}
 	u := ma.User
-	e := newEmbed("Member Joined", colorGreen)
-	e.Thumbnail = avatarThumb(u)
-	var b body
-	b.line("%s", userRef(u))
-	b.line("")
+	l := newLog("member_join", "Member Joined", colorGreen).by(u)
+	l.field("Member", userRef(u))
 	created := bot.SnowflakeToTime(u.ID)
-	b.kv("🗓️", "Created", ts(created))
+	age := ts(created)
 	if time.Since(created) < 7*24*time.Hour {
-		b.kv("⚠️", "New account", "created less than 7 days ago")
+		age += " ⚠️ new account"
+	}
+	l.field("Account created", age)
+	if info := invitetracker.LookupJoin(ma.GuildID, u.ID, 5*time.Second); info != nil {
+		l.field("Invite", info.Describe())
+		if info.Type == invitetracker.JoinInvite && info.InviterID != 0 {
+			l.field("Invited by", userIDRef(ma.GuildID, info.InviterID))
+		}
 	}
 	if gs := guild(ma.GuildID); gs != nil {
-		b.kv("👥", "Members", fmt.Sprintf("%d", gs.MemberCount))
+		l.field("Members", fmt.Sprintf("%d", gs.MemberCount))
 	}
-	if info := invitetracker.LookupJoin(ma.GuildID, u.ID, 5*time.Second); info != nil {
-		lines := []string{"Used: " + info.Describe()}
-		if info.Type == invitetracker.JoinInvite && info.InviterID != 0 {
-			lines = append(lines, "Inviter: "+userIDRef(ma.GuildID, info.InviterID))
-		}
-		b.section("Invite", lines...)
-	}
-	e.Description = b.String()
-	e.Footer = footer(ma.GuildID, 0, discordgo.StrID(u.ID))
-	logMessage{embed: e}.send(conf.MemberChannel)
+	l.id("User", u.ID)
+	l.send(conf.MemberChannel)
 	return false, nil
 }
 
@@ -353,28 +338,24 @@ func handleMemberRemove(evt *eventsystem.EventData) (retry bool, err error) {
 	}
 
 	go func() {
-		e := newEmbed("Member Left", colorRed)
-		e.Thumbnail = avatarThumb(&u)
-		var b body
-		b.line("%s", userRef(&u))
-		b.line("")
+		l := newLog("member_leave", "Member Left", colorRed).by(&u)
+		l.field("Member", userRef(&u))
 		if !joinedAt.IsZero() {
-			b.kv("📥", "Joined", ts(joinedAt))
+			l.field("Joined", ts(joinedAt))
 		}
-		b.kv("🗓️", "Created", ts(bot.SnowflakeToTime(u.ID)))
-		if memberCount > 0 {
-			b.kv("👥", "Members", fmt.Sprintf("%d", memberCount))
-		}
+		l.field("Account created", ts(bot.SnowflakeToTime(u.ID)))
 		if len(roles) > 0 {
-			var rb strings.Builder
+			var parts []string
 			for _, r := range roles {
-				fmt.Fprintf(&rb, "<@&%d> ", r)
+				parts = append(parts, roleRef(r))
 			}
-			b.section("Roles", strings.TrimSpace(rb.String()))
+			l.field("Roles", strings.Join(parts, " "))
 		}
-		e.Description = b.String()
-		e.Footer = footer(mr.GuildID, 0, discordgo.StrID(u.ID))
-		logMessage{embed: e}.send(conf.MemberChannel)
+		if memberCount > 0 {
+			l.field("Members", fmt.Sprintf("%d", memberCount))
+		}
+		l.id("User", u.ID)
+		l.send(conf.MemberChannel)
 	}()
 	return false, nil
 }
@@ -414,331 +395,31 @@ func handleVoiceState(evt *eventsystem.EventData) (retry bool, err error) {
 		}
 	}
 	// copy channel names now: a temporary voice channel may be deleted a moment later
-	oldRef, newRef := channelRef(gs, oldChannel), channelRef(gs, newChannel)
+	oldRef, newRef := channelRef(gs, oldChannel, true), channelRef(gs, newChannel, true)
 
 	go func() {
-		e := newEmbed("Voice Update", colorPurple)
-		e.Thumbnail = avatarThumb(user)
-		var b body
-		if user != nil {
-			b.line("%s", userRef(user))
-		} else {
-			b.line("<@%d> (%d)", vs.UserID, vs.UserID)
+		if user == nil {
+			user = lookupUser(vs.GuildID, vs.UserID)
 		}
+		member := fmt.Sprintf("<@%d>", vs.UserID)
+		if user != nil {
+			member = userRef(user)
+		}
+		var l *logEntry
 		switch {
 		case oldChannel == 0:
-			b.section("Joined", "🔊 "+newRef)
+			l = newLog("voice_join", "Voice Joined", colorGreen)
+			l.field("Member", member).field("Channel", newRef)
 		case newChannel == 0:
-			b.section("Left", "🔇 "+oldRef)
+			l = newLog("voice_leave", "Voice Left", colorRed)
+			l.field("Member", member).field("Channel", oldRef)
 		default:
-			b.section("Switched", "Old: "+oldRef, "New: "+newRef)
+			l = newLog("voice_switch", "Voice Switched", colorPurple)
+			l.field("Member", member).field("From", oldRef).field("To", newRef)
 		}
-		e.Description = b.String()
-		e.Footer = footer(vs.GuildID, 0, discordgo.StrID(vs.UserID))
-		logMessage{embed: e}.send(conf.VoiceChannel)
+		l.by(user)
+		l.id("User", vs.UserID)
+		l.send(conf.VoiceChannel)
 	}()
 	return false, nil
-}
-
-// ---- audit log (channels, roles, members, server) ----
-
-func handleAuditLogEntry(evt *eventsystem.EventData) (retry bool, err error) {
-	entry := evt.GuildAuditLogEntryCreate().AuditLogEntry
-	if entry == nil || entry.ActionType == nil {
-		return false, nil
-	}
-	conf := cachedConfig(entry.GuildID)
-	if conf == nil {
-		return false, nil
-	}
-	action := *entry.ActionType
-	info, ok := auditActions[action]
-	if !ok {
-		return false, nil
-	}
-	gs := guild(entry.GuildID)
-
-	if conf.IgnoreBotActions && entry.UserID != 0 && entry.UserID != common.BotUser.ID {
-		if ms := bot.State.GetMember(entry.GuildID, entry.UserID); ms != nil && ms.User.Bot {
-			return false, nil
-		}
-	}
-
-	changes := entry.Changes
-	if !conf.LogModActions {
-		// the mod log already posts these
-		switch action {
-		case discordgo.AuditLogActionMemberKick, discordgo.AuditLogActionMemberBanAdd, discordgo.AuditLogActionMemberBanRemove:
-			return false, nil
-		case discordgo.AuditLogActionMemberUpdate:
-			changes = withoutKey(changes, "communication_disabled_until")
-			if len(changes) == 0 {
-				return false, nil
-			}
-		}
-	}
-
-	target := conf.ServerChannel
-	switch info.kind {
-	case kindMember:
-		target = conf.MemberChannel
-	case kindVoice:
-		target = conf.VoiceChannel
-	}
-	if target == 0 {
-		return false, nil
-	}
-	if info.kind == kindChannel && conf.ignoresChannel(entry.TargetID, parentOf(gs, entry.TargetID)) {
-		return false, nil
-	}
-
-	e := newEmbed(info.title, info.color)
-	var b body
-	if t := describeTarget(gs, info.kind, entry); t != "" {
-		b.line("%s", t)
-	}
-	if info.kind == kindMember || info.kind == kindVoice {
-		if ms := bot.State.GetMember(entry.GuildID, entry.TargetID); ms != nil {
-			u := ms.User
-			e.Thumbnail = avatarThumb(&u)
-		}
-	}
-	isCreate := strings.Contains(strings.ToLower(info.title), "created") || strings.Contains(strings.ToLower(info.title), "added")
-	n := 0
-	for _, c := range changes {
-		if c == nil || c.Key == nil {
-			continue
-		}
-		header, lines := describeChange(gs, c, isCreate)
-		if header == "" {
-			continue
-		}
-		b.section(header, lines...)
-		if n++; n >= 15 {
-			break
-		}
-	}
-	if entry.Options != nil && entry.Options.ChannelID != "" && info.kind == kindVoice {
-		var chID int64
-		if _, err := fmt.Sscan(entry.Options.ChannelID, &chID); err == nil {
-			b.section("Channel", channelRef(gs, chID))
-		}
-	}
-	if entry.Reason != "" {
-		b.section("Reason", entry.Reason)
-	}
-	e.Description = b.String()
-	e.Footer = footer(entry.GuildID, entry.UserID, discordgo.StrID(entry.TargetID))
-	logMessage{embed: e}.send(target)
-	return false, nil
-}
-
-func withoutKey(changes []*discordgo.AuditLogChange, key string) []*discordgo.AuditLogChange {
-	var out []*discordgo.AuditLogChange
-	for _, c := range changes {
-		if c != nil && c.Key != nil && string(*c.Key) == key {
-			continue
-		}
-		out = append(out, c)
-	}
-	return out
-}
-
-type actionKind int
-
-const (
-	kindServer actionKind = iota
-	kindChannel
-	kindRole
-	kindMember
-	kindVoice
-	kindOther
-)
-
-type actionInfo struct {
-	title string
-	color int
-	kind  actionKind
-}
-
-var auditActions = map[discordgo.AuditLogAction]actionInfo{
-	discordgo.AuditLogActionGuildUpdate:            {"Server Updated", colorYellow, kindServer},
-	discordgo.AuditLogActionChannelCreate:          {"Channel Created", colorGreen, kindChannel},
-	discordgo.AuditLogActionChannelUpdate:          {"Channel Updated", colorYellow, kindChannel},
-	discordgo.AuditLogActionChannelDelete:          {"Channel Deleted", colorRed, kindChannel},
-	discordgo.AuditLogActionChannelOverwriteCreate: {"Channel Permissions Added", colorYellow, kindChannel},
-	discordgo.AuditLogActionChannelOverwriteUpdate: {"Channel Permissions Updated", colorYellow, kindChannel},
-	discordgo.AuditLogActionChannelOverwriteDelete: {"Channel Permissions Removed", colorYellow, kindChannel},
-	discordgo.AuditLogActionMemberKick:             {"Member Kicked", colorRed, kindMember},
-	discordgo.AuditLogActionMemberPrune:            {"Members Pruned", colorRed, kindMember},
-	discordgo.AuditLogActionMemberBanAdd:           {"Member Banned", colorRed, kindMember},
-	discordgo.AuditLogActionMemberBanRemove:        {"Member Unbanned", colorGreen, kindMember},
-	discordgo.AuditLogActionMemberUpdate:           {"Member Updated", colorYellow, kindMember},
-	discordgo.AuditLogActionMemberRoleUpdate:       {"Member Roles Updated", colorYellow, kindMember},
-	discordgo.AuditLogActionMemberMove:             {"Member Moved", colorPurple, kindVoice},
-	discordgo.AuditLogActionMemberDisconnect:       {"Member Disconnected", colorPurple, kindVoice},
-	discordgo.AuditLogActionBotAdd:                 {"Bot Added", colorGreen, kindMember},
-	discordgo.AuditLogActionRoleCreate:             {"Role Created", colorGreen, kindRole},
-	discordgo.AuditLogActionRoleUpdate:             {"Role Updated", colorYellow, kindRole},
-	discordgo.AuditLogActionRoleDelete:             {"Role Deleted", colorRed, kindRole},
-	discordgo.AuditLogActionEmojiCreate:            {"Emoji Added", colorGreen, kindOther},
-	discordgo.AuditLogActionEmojiUpdate:            {"Emoji Updated", colorYellow, kindOther},
-	discordgo.AuditLogActionEmojiDelete:            {"Emoji Removed", colorRed, kindOther},
-	discordgo.AuditLogActionStickerCreate:          {"Sticker Added", colorGreen, kindOther},
-	discordgo.AuditLogActionStickerDelete:          {"Sticker Removed", colorRed, kindOther},
-	discordgo.AuditLogActionWebhookCreate:          {"Webhook Created", colorGreen, kindOther},
-	discordgo.AuditLogActionWebhookDelete:          {"Webhook Deleted", colorRed, kindOther},
-	discordgo.AuditLogActionInviteCreate:           {"Invite Created", colorGreen, kindOther},
-	discordgo.AuditLogActionInviteDelete:           {"Invite Deleted", colorRed, kindOther},
-	discordgo.AuditLogActionThreadCreate:           {"Thread Created", colorGreen, kindChannel},
-	discordgo.AuditLogActionThreadDelete:           {"Thread Deleted", colorRed, kindChannel},
-	discordgo.AuditLogActionIntegrationCreate:      {"Integration Added", colorGreen, kindOther},
-	discordgo.AuditLogActionIntegrationDelete:      {"Integration Removed", colorRed, kindOther},
-	discordgo.AuditLogActionMessagePin:             {"Message Pinned", colorBlue, kindOther},
-	discordgo.AuditLogActionMessageUnpin:           {"Message Unpinned", colorBlue, kindOther},
-}
-
-func describeTarget(gs *dstate.GuildSet, kind actionKind, entry *discordgo.AuditLogEntry) string {
-	switch kind {
-	case kindChannel:
-		return "#️⃣ " + channelRef(gs, entry.TargetID)
-	case kindRole:
-		return "🛡️ " + roleRef(gs, entry.TargetID)
-	case kindMember, kindVoice:
-		if entry.TargetID != 0 {
-			return "👤 " + userIDRef(entry.GuildID, entry.TargetID)
-		}
-	}
-	return ""
-}
-
-var channelTypes = map[float64]string{0: "Text", 2: "Voice", 4: "Category", 5: "Announcement", 13: "Stage", 15: "Forum", 16: "Media"}
-
-// describeChange turns one audit log change into a section header and "▸ Old / ▸ New" lines.
-// On creates it only shows values that say something (no zeroes, no raw permission blobs).
-func describeChange(gs *dstate.GuildSet, c *discordgo.AuditLogChange, isCreate bool) (string, []string) {
-	key := string(*c.Key)
-	switch key {
-	case "$add", "$remove":
-		roles := roleList(c.NewValue)
-		if roles == "" {
-			return "", nil
-		}
-		if key == "$add" {
-			return "Roles Added", []string{roles}
-		}
-		return "Roles Removed", []string{roles}
-	case "communication_disabled_until":
-		if s, ok := c.NewValue.(string); ok && s != "" {
-			if t, err := time.Parse(time.RFC3339, s); err == nil {
-				return "Timed Out", []string{"Until: " + ts(t)}
-			}
-		}
-		return "Timeout", []string{"Removed"}
-	case "permission_overwrites":
-		if list, ok := c.NewValue.([]any); ok {
-			return "Permission Overwrites", []string{fmt.Sprintf("%d set", len(list))}
-		}
-		return "", nil
-	case "id", "flags", "available_tags", "default_reaction_emoji", "icon_hash", "avatar_hash":
-		return "", nil
-	}
-
-	format := func(v any) string { return auditValue(gs, key, v) }
-	oldV, newV := format(c.OldValue), format(c.NewValue)
-	if isCreate && (newV == "" || newV == "0" || newV == "Off") {
-		return "", nil
-	}
-	label := labelFor(key)
-	switch {
-	case oldV == "" && newV == "":
-		return "", nil
-	case oldV == "":
-		return label, []string{newV}
-	case newV == "":
-		return label, []string{"Removed: " + oldV}
-	}
-	return label, []string{"Old: " + oldV, "New: " + newV}
-}
-
-var labels = map[string]string{
-	"parent_id":           "Under Category",
-	"rate_limit_per_user": "Slowmode (seconds)",
-	"user_limit":          "User Limit",
-	"nsfw":                "NSFW",
-	"nick":                "Nickname",
-	"bitrate":             "Bitrate",
-	"color":               "Colour",
-	"hoist":               "Shown Separately",
-	"mentionable":         "Mentionable",
-	"permissions":         "Permissions",
-}
-
-func labelFor(key string) string {
-	if l, ok := labels[key]; ok {
-		return l
-	}
-	words := strings.Split(key, "_")
-	for i, w := range words {
-		if w != "" {
-			words[i] = strings.ToUpper(w[:1]) + w[1:]
-		}
-	}
-	return strings.Join(words, " ")
-}
-
-func roleList(v any) string {
-	list, ok := v.([]any)
-	if !ok {
-		return ""
-	}
-	var parts []string
-	for _, item := range list {
-		if m, ok := item.(map[string]any); ok {
-			if id, ok := m["id"].(string); ok {
-				parts = append(parts, "<@&"+id+">")
-			} else if name, ok := m["name"].(string); ok {
-				parts = append(parts, name)
-			}
-		}
-	}
-	return strings.Join(parts, " ")
-}
-
-func auditValue(gs *dstate.GuildSet, key string, v any) string {
-	switch t := v.(type) {
-	case nil:
-		return ""
-	case string:
-		if key == "parent_id" || strings.HasSuffix(key, "channel_id") {
-			var id int64
-			if _, err := fmt.Sscan(t, &id); err == nil && id != 0 {
-				return channelRef(gs, id)
-			}
-		}
-		if key == "permissions" {
-			return "changed"
-		}
-		return t
-	case bool:
-		if t {
-			return "On"
-		}
-		return "Off"
-	case float64:
-		switch key {
-		case "type":
-			if name, ok := channelTypes[t]; ok {
-				return name
-			}
-		case "color":
-			return fmt.Sprintf("#%06X", int(t))
-		case "bitrate":
-			return fmt.Sprintf("%d kbps", int(t)/1000)
-		}
-		return fmt.Sprintf("%v", t)
-	default:
-		b, _ := json.Marshal(t)
-		return "`" + trunc(string(b), 300) + "`"
-	}
 }

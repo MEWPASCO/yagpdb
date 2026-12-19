@@ -14,40 +14,66 @@ func change(key string, old, new any) *discordgo.AuditLogChange {
 
 func TestDescribeChange(t *testing.T) {
 	cases := []struct {
-		c        *discordgo.AuditLogChange
-		create   bool
-		header   string
-		contains string
+		c     *discordgo.AuditLogChange
+		v     verb
+		label string
+		want  string
 	}{
-		{change("name", "old-name", "new-name"), false, "Name", "Old: old-name"},
-		{change("type", nil, float64(2)), true, "Type", "Voice"},
-		{change("bitrate", nil, float64(64000)), true, "Bitrate", "64 kbps"},
-		{change("user_limit", nil, float64(0)), true, "", ""}, // zero on create is hidden
-		{change("nsfw", nil, false), true, "", ""},
-		{change("color", float64(0), float64(0xFF2CFF)), false, "Colour", "#FF2CFF"},
-		{change("permission_overwrites", nil, []any{map[string]any{}, map[string]any{}}), true, "Permission Overwrites", "2 set"},
-		{change("$add", nil, []any{map[string]any{"id": "123", "name": "Mod"}}), false, "Roles Added", "<@&123>"},
-		{change("communication_disabled_until", nil, "2026-12-20T10:00:00+00:00"), false, "Timed Out", "Until: <t:"},
-		{change("flags", nil, float64(0)), true, "", ""},
+		{change("name", "old-name", "new-name"), verbUpdate, "Name", "old-name → new-name"},
+		{change("name", nil, "x"), verbCreate, "", ""}, // already the target line
+		{change("type", nil, float64(2)), verbCreate, "Type", "Voice"},
+		{change("type", float64(0), float64(5)), verbUpdate, "", ""},
+		{change("bitrate", nil, float64(64000)), verbCreate, "Bitrate", "64 kbps"},
+		{change("user_limit", nil, float64(0)), verbCreate, "", ""},
+		{change("nsfw", nil, false), verbCreate, "", ""},
+		{change("nsfw", false, true), verbUpdate, "NSFW", "off → on"},
+		{change("rate_limit_per_user", float64(0), float64(30)), verbUpdate, "Slowmode", "0 → 30s"},
+		{change("color", float64(0), float64(0xFF2CFF)), verbUpdate, "Colour", "none → #FF2CFF"},
+		{change("permission_overwrites", nil, []any{1, 2}), verbCreate, "", ""},
+		{change("$add", nil, []any{map[string]any{"id": "123", "name": "Mod"}}), verbUpdate, "Roles added", "<@&123>"},
+		{change("communication_disabled_until", nil, "2026-12-20T10:00:00+00:00"), verbUpdate, "Timed out until", "<t:"},
+		{change("allow", "0", "3072"), verbUpdate, "Allowed", "none → "},
+		{change("topic", "a", nil), verbUpdate, "Topic", "~~a~~"},
+		{change("bitrate", float64(64000), nil), verbDelete, "Bitrate", "64 kbps"},
+		{change("flags", nil, float64(0)), verbCreate, "", ""},
 	}
 	for _, tc := range cases {
-		header, lines := describeChange(nil, tc.c, tc.create)
-		if header != tc.header {
-			t.Errorf("%s: header %q, want %q", *tc.c.Key, header, tc.header)
-			continue
-		}
-		if tc.contains != "" && !strings.Contains(strings.Join(lines, "\n"), tc.contains) {
-			t.Errorf("%s: lines %q don't contain %q", *tc.c.Key, lines, tc.contains)
+		label, value := describeChange(nil, tc.c, tc.v)
+		if label != tc.label || !strings.Contains(value, tc.want) {
+			t.Errorf("%s: got %q %q, want %q containing %q", *tc.c.Key, label, value, tc.label, tc.want)
 		}
 	}
 }
 
-func TestBody(t *testing.T) {
-	var b body
-	b.kv("👤", "Author", "x")
-	b.section("Switched", "Old: a", "New: b")
-	want := "👤 **Author:** x\n\n**Switched**\n▸ Old: a\n▸ New: b"
-	if b.String() != want {
-		t.Errorf("got %q, want %q", b.String(), want)
+func TestLayout(t *testing.T) {
+	u := &discordgo.User{ID: 5, Username: "mewpasco"}
+	l := newLog("voice_switch", "Voice Switched", colorPurple).by(u)
+	l.field("Member", userRef(u)).field("From", "<#1>").field("To", "<#2>").field("Empty", "")
+	l.id("User", 5)
+	e := l.embed()
+	want := "**Member:** <@5> `@mewpasco`\n**From:** <#1>\n**To:** <#2>"
+	if e.Description != want {
+		t.Errorf("description %q, want %q", e.Description, want)
+	}
+	if e.Author == nil || e.Author.Name != "mewpasco" || e.Thumbnail.URL != "attachment://voice_switch.png" || e.Footer.Text != "User ID: 5" {
+		t.Errorf("bad embed: %+v %+v %+v", e.Author, e.Thumbnail, e.Footer)
+	}
+	var q logEntry
+	q.quote("Content", "line1\nline2")
+	if q.lines[0] != "**Content:**\n> line1\n> line2" {
+		t.Errorf("quote %q", q.lines[0])
+	}
+}
+
+// every icon named in the code must exist
+func TestIconsExist(t *testing.T) {
+	names := []string{"message_edit", "message_delete", "message_bulk", "member_join", "member_leave", "voice_join", "voice_leave", "voice_switch", "member_timeout"}
+	for _, a := range auditActions {
+		names = append(names, a.icon)
+	}
+	for _, n := range names {
+		if _, err := iconFS.ReadFile("assets/icons/" + n + ".png"); err != nil {
+			t.Errorf("missing icon %s", n)
+		}
 	}
 }

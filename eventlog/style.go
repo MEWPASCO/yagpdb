@@ -1,0 +1,204 @@
+package eventlog
+
+import (
+	"bytes"
+	"embed"
+	"fmt"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/botlabs-gg/yagpdb/v2/bot"
+	"github.com/botlabs-gg/yagpdb/v2/common"
+	"github.com/botlabs-gg/yagpdb/v2/lib/discordgo"
+	"github.com/botlabs-gg/yagpdb/v2/lib/dstate"
+)
+
+// Every log post has the same shape:
+//
+//	[avatar] who did it                         [action icon]
+//	Title (what happened)
+//	**Label:** value          one fact per line, the subject first
+//	**Label:** old → new      changes
+//	**Content:**              longer text as a quote
+//	> text
+//	**Reason:** ...           always last
+//	footer: IDs · time
+//
+// Generate the icons with: go run ./eventlog/genicons/main.go
+
+//go:embed assets/icons/*.png
+var iconFS embed.FS
+
+const (
+	colorRed    = 0xED4245
+	colorYellow = 0xF0B232
+	colorGreen  = 0x3BA55C
+	colorBlue   = 0x5865F2
+	colorPurple = 0x9B59B6
+)
+
+type logEntry struct {
+	icon, title string
+	color       int
+	actor       *discordgo.User
+	lines       []string
+	footer      []string
+	jump        string
+	files       []*discordgo.File
+}
+
+func newLog(icon, title string, color int) *logEntry {
+	return &logEntry{icon: icon, title: title, color: color}
+}
+
+// by sets who did it; shown at the top with their avatar.
+func (l *logEntry) by(u *discordgo.User) *logEntry {
+	l.actor = u
+	return l
+}
+
+// field adds "**Label:** value"; empty values are skipped.
+func (l *logEntry) field(label, value string) *logEntry {
+	if value != "" {
+		l.lines = append(l.lines, "**"+label+":** "+value)
+	}
+	return l
+}
+
+// quote adds a label followed by quoted text (message content).
+func (l *logEntry) quote(label, text string) *logEntry {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		text = "*(no text)*"
+	}
+	text = trunc(text, 1000)
+	l.lines = append(l.lines, "**"+label+":**\n> "+strings.ReplaceAll(text, "\n", "\n> "))
+	return l
+}
+
+func (l *logEntry) id(label string, id int64) *logEntry {
+	if id != 0 {
+		l.footer = append(l.footer, fmt.Sprintf("%s ID: %d", label, id))
+	}
+	return l
+}
+
+func (l *logEntry) embed() *discordgo.MessageEmbed {
+	e := &discordgo.MessageEmbed{
+		Title:       l.title,
+		Color:       l.color,
+		Description: trunc(strings.Join(l.lines, "\n"), 4000),
+		Timestamp:   time.Now().UTC().Format(time.RFC3339),
+	}
+	if l.actor != nil {
+		e.Author = &discordgo.MessageEmbedAuthor{Name: displayName(l.actor), IconURL: l.actor.AvatarURL("64")}
+	}
+	if len(l.footer) > 0 {
+		e.Footer = &discordgo.MessageEmbedFooter{Text: strings.Join(l.footer, " • ")}
+	}
+	if l.icon != "" {
+		e.Thumbnail = &discordgo.MessageEmbedThumbnail{URL: "attachment://" + l.icon + ".png"}
+	}
+	return e
+}
+
+func (l *logEntry) send(channelID int64) {
+	if channelID == 0 {
+		return
+	}
+	files := l.files
+	if l.icon != "" {
+		if data, err := iconFS.ReadFile("assets/icons/" + l.icon + ".png"); err == nil {
+			files = append(files, &discordgo.File{Name: l.icon + ".png", ContentType: "image/png", Reader: bytes.NewReader(data)})
+		} else {
+			logger.WithError(err).Warn("eventlog: missing icon " + l.icon)
+			l.icon = ""
+		}
+	}
+	send := &discordgo.MessageSend{
+		Embeds:          []*discordgo.MessageEmbed{l.embed()},
+		Files:           files,
+		AllowedMentions: discordgo.AllowedMentions{Parse: []discordgo.AllowedMentionType{}},
+	}
+	if l.jump != "" {
+		send.Components = []discordgo.TopLevelComponent{discordgo.ActionsRow{Components: []discordgo.InteractiveComponent{
+			discordgo.Button{Label: "Jump To Message", Style: discordgo.LinkButton, URL: l.jump},
+		}}}
+	}
+	if _, err := common.BotSession.ChannelMessageSendComplex(channelID, send); err != nil {
+		logger.WithError(err).WithField("channel", channelID).Warn("eventlog: failed sending log embed")
+	}
+}
+
+// ---- formatting ----
+
+func trunc(s string, max int) string {
+	if utf8.RuneCountInString(s) <= max {
+		return s
+	}
+	r := []rune(s)
+	return string(r[:max-1]) + "…"
+}
+
+func displayName(u *discordgo.User) string {
+	if u.Bot {
+		return u.Username + " (bot)"
+	}
+	return u.Username
+}
+
+// userRef: mention plus the username, which stays readable after they leave.
+func userRef(u *discordgo.User) string {
+	if u == nil {
+		return ""
+	}
+	return fmt.Sprintf("<@%d> `@%s`", u.ID, u.Username)
+}
+
+// lookupUser finds a member in the state, asking Discord if needed.
+func lookupUser(guildID, userID int64) *discordgo.User {
+	if userID == 0 {
+		return nil
+	}
+	if ms := bot.State.GetMember(guildID, userID); ms != nil {
+		u := ms.User
+		return &u
+	}
+	if ms, err := bot.GetMember(guildID, userID); err == nil && ms != nil {
+		u := ms.User
+		return &u
+	}
+	return nil
+}
+
+func userIDRef(guildID, id int64) string {
+	if u := lookupUser(guildID, id); u != nil {
+		return userRef(u)
+	}
+	return fmt.Sprintf("<@%d>", id)
+}
+
+// channelRef is the channel mention. Pass named=true where the channel may be gone later
+// (temporary voice channels): the mention then turns into #unknown, the name stays.
+func channelRef(gs *dstate.GuildSet, id int64, named bool) string {
+	if id == 0 {
+		return ""
+	}
+	if named && gs != nil {
+		if cs := gs.GetChannelOrThread(id); cs != nil {
+			return fmt.Sprintf("<#%d> `%s`", id, cs.Name)
+		}
+	}
+	return fmt.Sprintf("<#%d>", id)
+}
+
+func roleRef(id int64) string { return fmt.Sprintf("<@&%d>", id) }
+
+func ts(t time.Time) string {
+	return fmt.Sprintf("<t:%d:f> (<t:%d:R>)", t.Unix(), t.Unix())
+}
+
+func jumpLink(guildID, channelID, messageID int64) string {
+	return fmt.Sprintf("https://discord.com/channels/%d/%d/%d", guildID, channelID, messageID)
+}
