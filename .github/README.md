@@ -51,15 +51,29 @@ If the merge clashes, the backup fails or the build fails, the running bot is le
 | Folder | Replaces | What it does |
 |---|---|---|
 | [`invitetracker/`](../invitetracker) | Invite Tracker bot | Works out which invite each new member used, posts it, `/invites` / `/inviteleaderboard` commands |
-| [`eventlog/`](../eventlog) | Elara logging | Message edit/delete logs (incl. deleted images), channel, role, member and voice logs |
+| [`eventlog/`](../eventlog) | Elara logging | Message edit/delete logs (incl. saved copies of deleted images), channel, role, member, server and voice logs. One embed layout for all: who did it on top, an action icon in the corner, small row icons (uploaded once as the bot's own app emojis), name + ID under every mention. Voice moves name who was moved and by whom; VC-generator hops are one post. Skips bans/kicks/timeouts (the mod log has them) and, optionally, changes made by bots. Icons are drawn by `go run ./eventlog/genicons/main.go` |
 | [`dashlayout/`](../dashlayout) | - | Dashboard Layout page (Core): hide unused sidebar pages, "New!" badges and Quick Setup. Also a 2-line edit in `frontend/templates/cp_nav.html` to hide empty groups |
 
-Commands are slash commands (or mention the bot, e.g. `@bot invites`): official YAGPDB turned built-in prefix commands off by default in Sept 2026.
+Commands work as slash commands, by mentioning the bot, or with the server prefix (`?` live, `--` test bot). Official YAGPDB turned prefix commands off by default in Sept 2026; we turn them back on with `YAGPDB_ENABLE_PREFIX_COMMANDS=true` in the NAS `docker-compose.yaml`.
 
 Plus no-code replacements done in the dashboard: Twitch feeds (built into YAGPDB, replaces Streamcord) and a member count channel (custom command, replaces ServerStats).
 
+## Parking the test bot
+
+When nothing is being tested, the test bot can be switched off without losing its data:
+
+```bash
+sudo bash /mnt/Cloud/YAGPDB/testbot.sh park     # stop it, skip its 03:00 updates, no watcher alerts
+sudo bash /mnt/Cloud/YAGPDB/testbot.sh unpark   # start it and update it to the latest nightly
+sudo bash /mnt/Cloud/YAGPDB/testbot.sh status
+```
+
+While it is parked, official updates still reach the live bot after the 2-day wait, just without the test bot trying them first.
+
 ## Rules that keep official updates conflict-free
 - Every feature lives in its **own folder**. Official updates never touch those.
-- The only official file we edit is `cmd/yagpdb/main.go`: one import + one `RegisterPlugin()` line per feature, marked `// AVARIA`.
+- Official files we edit, kept as small as possible:
+  - `cmd/yagpdb/main.go`: one import + one `RegisterPlugin()` line per feature, marked `// AVARIA`.
+  - `frontend/templates/cp_nav.html`: `{{if .Items}}` around the sidebar group, marked `AVARIA` (hides empty groups).
 - This readme lives in `.github/` so it never clashes with the official `README.md`.
 - If an official change ever does clash, the updater stops, keeps the old bot running and alerts. Then we fix the merge by hand on the PC and push.
