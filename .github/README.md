@@ -46,12 +46,13 @@ Each run of the NAS updater (`update_yagpdb.sh live|nightly`):
 
 If the merge clashes, the backup fails or the build fails, the running bot is left untouched and `#nas-alerts` says why. Live and nightly never build at the same time.
 
-## Our additions (only on `nightly` until approved)
+## Our additions (approved and on `stable` since 2026-12-19; new ones start on `nightly`)
 
 | Folder | Replaces | What it does |
 |---|---|---|
 | [`invitetracker/`](../invitetracker) | Invite Tracker bot | Works out which invite each new member used, posts it, `/invites` / `/inviteleaderboard` commands |
 | [`eventlog/`](../eventlog) | Elara logging | Message edit/delete logs (incl. deleted images), channel, role, member and voice logs |
+| [`dashlayout/`](../dashlayout) | - | Dashboard Layout page (Core): hide unused sidebar pages, "New!" badges and Quick Setup. Also a 2-line edit in `frontend/templates/cp_nav.html` to hide empty groups |
 
 Commands are slash commands (or mention the bot, e.g. `@bot invites`): official YAGPDB turned built-in prefix commands off by default in Sept 2026.
 

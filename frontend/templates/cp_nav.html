@@ -237,7 +237,7 @@
 {{end}}
 {{end}}
 
-{{define "sidebar_group"}}
+{{define "sidebar_group"}}{{if .Items}}{{/* AVARIA: hide empty groups */}}
 {{$ag := .ActiveGuild}}
 {{$new := false}}{{range .Items}}{{if .IsNew}}{{$new = true}}{{end}}{{end}}
 <li class="nav-parent">
@@ -251,7 +251,7 @@
         {{end}}
     </ul>
 </li>
-{{end}}
+{{end}}{{end}}
 
 {{define "sidebar_item"}}
 {{$ag := .ActiveGuild}}

@@ -1,0 +1,43 @@
+{{define "cp_invitetracker"}}
+{{template "cp_head" .}}
+<header class="page-header">
+    <h2>Invite Tracker</h2>
+</header>
+{{template "cp_alerts" .}}
+<div class="row">
+    <div class="col-lg-12">
+        <section class="card {{if .InviteConfig.Enabled}}card-featured card-featured-success{{end}}">
+            <form method="post" data-async-form>
+                <header class="card-header">
+                    {{checkbox "enabled" "invitetracker-enabled" `<h2 class="card-title">Enable invite tracking</h2>` .InviteConfig.Enabled}}
+                </header>
+                <div class="card-body">
+                    <p>Works out which invite every new member used, by comparing invite use counts before and after
+                        they join. The bot needs the <b>Manage Server</b> permission to see the invite list.</p>
+                    <p>Commands: <code>/invites [@user]</code>, <code>/inviteleaderboard</code> (or mention the bot: <code>@bot invites</code>).</p>
+                    <div class="row">
+                        <div class="col-lg-6">
+                            <div class="form-group">
+                                <label>Log channel</label>
+                                <select class="form-control" name="log_channel" data-requireperms-send>
+                                    {{textOnlyChannelOptions .ActiveGuild.Channels .InviteConfig.LogChannel true "None (track silently)"}}
+                                </select>
+                                <p class="help-block">Posts "X joined using invite abc from @Y" and "X left" lines here.</p>
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="form-group">
+                                <label>Fake invite window (hours)</label>
+                                <input type="number" min="0" max="720" class="form-control" name="fake_hours" value="{{.InviteConfig.FakeHours}}">
+                                <p class="help-block">Members who leave within this time count as <i>fake</i> for their inviter instead of <i>left</i>.</p>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-lg btn-block">Save</button>
+                </div>
+            </form>
+        </section>
+    </div>
+</div>
+{{template "cp_footer" .}}
+{{end}}
