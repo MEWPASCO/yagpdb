@@ -1,0 +1,52 @@
+{{define "cp_dashlayout"}}
+{{template "cp_head" .}}
+<header class="page-header">
+    <h2>Dashboard Layout</h2>
+</header>
+{{template "cp_alerts" .}}
+<div class="row">
+    <div class="col-lg-12">
+        <section class="card">
+            <form method="post">
+                <header class="card-header">
+                    <h2 class="card-title">Clean up the sidebar</h2>
+                </header>
+                <div class="card-body">
+                    <p>Only changes what this dashboard shows, for everyone managing this server. Hidden pages keep
+                        working and keep their settings, and you can still open them by their address.</p>
+                    <div class="row">
+                        <div class="col-lg-6">
+                            <div class="form-group">
+                                {{checkbox "hide_new_badges" "dashlayout-hide-new" "Hide the green <b>New!</b> badges" .LayoutConfig.HideNewBadges}}
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="form-group">
+                                {{checkbox "hide_quick_setup" "dashlayout-hide-qs" "Hide <b>Quick Setup</b> (sidebar entry and home page banner)" .LayoutConfig.HideQuickSetup}}
+                            </div>
+                        </div>
+                    </div>
+                    <hr>
+                    <h4>Hide pages you don't use</h4>
+                    <p class="help-block">Tick a page to remove it from the sidebar. A group with every page ticked disappears.</p>
+                    <div class="row">
+                        {{range .LayoutGroups}}
+                        <div class="col-lg-4 col-md-6 mb-3">
+                            <h5 class="mb-2">{{.Name}}</h5>
+                            {{range .Pages}}
+                            <div class="checkbox-custom checkbox-default">
+                                <input type="checkbox" name="hidden_pages" value="{{.Key}}" id="dl-{{.Key}}" {{if .Hidden}}checked{{end}}>
+                                <label for="dl-{{.Key}}">{{if .Icon}}<i class="{{.Icon}} mr-1"></i>{{end}}{{.Name}}</label>
+                            </div>
+                            {{end}}
+                        </div>
+                        {{end}}
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-lg btn-block">Save</button>
+                </div>
+            </form>
+        </section>
+    </div>
+</div>
+{{template "cp_footer" .}}
+{{end}}
