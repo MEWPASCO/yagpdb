@@ -50,8 +50,10 @@ If the merge clashes, the backup fails or the build fails, the running bot is le
 
 | Folder | Replaces | What it does |
 |---|---|---|
-| [`invitetracker/`](../invitetracker) | Invite Tracker bot | Works out which invite each new member used, posts it, `-invites` / `-inviteleaderboard` commands |
+| [`invitetracker/`](../invitetracker) | Invite Tracker bot | Works out which invite each new member used, posts it, `/invites` / `/inviteleaderboard` commands |
 | [`eventlog/`](../eventlog) | Elara logging | Message edit/delete logs (incl. deleted images), channel, role, member and voice logs |
+
+Commands are slash commands (or mention the bot, e.g. `@bot invites`): official YAGPDB turned built-in prefix commands off by default in Sept 2026.
 
 Plus no-code replacements done in the dashboard: Twitch feeds (built into YAGPDB, replaces Streamcord) and a member count channel (custom command, replaces ServerStats).
 
