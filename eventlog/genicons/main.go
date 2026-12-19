@@ -83,6 +83,8 @@ var icons = []icon{
 	{"member_ban", faGavel, bBan, red},
 	{"member_unban", faGavel, bCheck, green},
 	{"member_timeout", faUser, bClock, yellow},
+	{"member_mute", faUser, 0xf4b3, red},    // comment-slash badge; for the mod DM templates
+	{"member_warn", faUser, 0xf12a, yellow}, // exclamation badge; for the mod DM templates
 	{"member_prune", faBroom, bMinus, red},
 	{"voice_join", faHeadphones, bPlus, green},
 	{"voice_leave", faHeadphones, bMinus, red},
