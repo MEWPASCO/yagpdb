@@ -62,30 +62,15 @@ func CreateModlogEmbed(config *Config, author *discordgo.User, action ModlogActi
 		reason = "(no reason specified)"
 	}
 
-	embed := &discordgo.MessageEmbed{
-		Author: &discordgo.MessageEmbedAuthor{
-			Name:    fmt.Sprintf("%s (ID %d)", author.String(), author.ID),
-			IconURL: discordgo.EndpointUserAvatar(author.ID, author.Avatar),
-		},
-		Thumbnail: &discordgo.MessageEmbedThumbnail{
-			URL: discordgo.EndpointUserAvatar(target.ID, target.Avatar),
-		},
-		Color: action.Color,
-		Description: fmt.Sprintf("**%s%s** %s *(ID %d)*\n📄**Reason:** %s",
-			action.Emoji, action.Prefix, target.String(), target.ID, reason),
+	// AVARIA: event log style instead of the old embed
+	var styleAuthor *discordgo.User
+	if !emptyAuthor {
+		styleAuthor = author
 	}
+	send := avariaModlogMessage(styleAuthor, action, target, reason, logLink)
+	embed := send.Embeds[0]
 
-	if logLink != "" {
-		embed.Description += " ([Logs](" + logLink + "))"
-	}
-
-	if action.Footer != "" {
-		embed.Footer = &discordgo.MessageEmbedFooter{
-			Text: action.Footer,
-		}
-	}
-
-	m, err := common.BotSession.ChannelMessageSendEmbed(channelID, embed)
+	m, err := common.BotSession.ChannelMessageSendComplex(channelID, send)
 	if err != nil {
 		logger.WithError(err).Errorf("Creating modlog embed for guild_id %d, action_channel %d", config.GuildID, config.ActionChannel)
 		if common.IsDiscordErr(err, discordgo.ErrCodeMissingAccess, discordgo.ErrCodeMissingPermissions, discordgo.ErrCodeUnknownChannel) {
@@ -110,9 +95,14 @@ var (
 )
 
 func updateEmbedReason(author *discordgo.User, reason string, embed *discordgo.MessageEmbed) {
-	const checkStr = "📄**Reason:**"
+	// AVARIA: "**Reason:**" is in both the old (📄**Reason:**) and the new post style
+	const checkStr = "**Reason:**"
 
 	index := strings.Index(embed.Description, checkStr)
+	if index < 0 {
+		embed.Description += "\n" + checkStr
+		index = strings.Index(embed.Description, checkStr)
+	}
 	withoutReason := embed.Description[:index+len(checkStr)]
 
 	logsLink := logsRegex.FindString(embed.Description)
@@ -122,7 +112,9 @@ func updateEmbedReason(author *discordgo.User, reason string, embed *discordgo.M
 
 	embed.Description = withoutReason + " " + reason + logsLink
 
-	if author != nil {
+	if author != nil && embed.Title != "" {
+		avariaUpdateAuthor(author, embed)
+	} else if author != nil {
 		embed.Author = &discordgo.MessageEmbedAuthor{
 			Name:    fmt.Sprintf("%s (ID %d)", author.String(), author.ID),
 			IconURL: discordgo.EndpointUserAvatar(author.ID, author.Avatar),
