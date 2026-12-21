@@ -2,6 +2,7 @@ package dashlayout
 
 import (
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -63,5 +64,33 @@ func TestTemplatesParse(t *testing.T) {
 	}
 	if _, err := web.Templates.New("nav_test").Parse(string(nav)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The AVARIA look is on by default and off when "classic look" is ticked.
+func TestClassicLook(t *testing.T) {
+	head, err := os.ReadFile("../frontend/templates/cp_main.html")
+	if err != nil {
+		t.Fatal(err)
+	}
+	web.AddHTMLTemplate("cp_main_test", string(head))
+	for _, name := range []string{"cp_nav_header", "cp_nav_sidebar", "googleAnalytics"} {
+		if web.Templates.Lookup(name) == nil {
+			web.AddHTMLTemplate(name+"_test", `{{define "`+name+`"}}{{end}}`)
+		}
+	}
+	for _, classic := range []bool{false, true} {
+		tmpl := web.TemplateData{"SidebarItems": map[string][]*web.SidebarItem{}, "CurrentAd": &web.Advertisement{}}
+		apply(tmpl, &Config{ClassicLook: classic})
+		var out strings.Builder
+		if err := web.Templates.ExecuteTemplate(&out, "cp_head", tmpl); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(out.String(), "avaria-theme.css"); got == classic {
+			t.Errorf("classic=%v, but avaria-theme.css loaded=%v", classic, got)
+		}
+	}
+	if _, err := os.Stat("../frontend/static/css/avaria-theme.css"); err != nil {
+		t.Error(err)
 	}
 }

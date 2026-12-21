@@ -31,6 +31,7 @@ func RegisterPlugin() {
 type Config struct {
 	HideNewBadges  bool     `json:"hide_new_badges" schema:"hide_new_badges"`
 	HideQuickSetup bool     `json:"hide_quick_setup" schema:"hide_quick_setup"`
+	ClassicLook    bool     `json:"classic_look" schema:"classic_look"` // off = avaria-theme.css
 	HiddenPages    []string `json:"hidden_pages" schema:"hidden_pages"` // "Category/url"
 }
 
