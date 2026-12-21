@@ -23,7 +23,7 @@ import (
 //	**Content:**              longer text as a quote
 //	> text
 //	**Reason:** ...           always last
-//	footer: [action icon] action · IDs · time
+//	footer: [action icon] server name · IDs · time
 //
 // Generate the icons with: go run ./eventlog/genicons/main.go
 
@@ -51,6 +51,7 @@ type logEntry struct {
 	subject     *discordgo.User // who the post is about, on top; the actor if not set
 	subjectName string
 	phrase      string // top line "<name> <phrase>" instead of "<name> · <title>"
+	guildID     int64  // for the server name in the footer
 	files       []*discordgo.File
 }
 
@@ -61,7 +62,7 @@ func newLog(icon, title string, color int) *logEntry {
 // by sets who did it: the one-liner on top (avatar, server nickname, what happened)
 // and a row with their mention and ID.
 func (l *logEntry) by(guildID int64, u *discordgo.User) *logEntry {
-	return l.byNamed(u, memberName(guildID, u))
+	return l.byNamed(guildID, u, memberName(guildID, u))
 }
 
 // about sets who the post is about, when that is not who did it (a moved member):
@@ -69,13 +70,17 @@ func (l *logEntry) by(guildID int64, u *discordgo.User) *logEntry {
 func (l *logEntry) about(guildID int64, u *discordgo.User) *logEntry {
 	if u != nil {
 		l.subject, l.subjectName = u, memberName(guildID, u)
+		l.guildID = guildID
 	}
 	return l
 }
 
 // byNamed is by with the name already known (a member who just left).
-func (l *logEntry) byNamed(u *discordgo.User, name string) *logEntry {
+func (l *logEntry) byNamed(guildID int64, u *discordgo.User, name string) *logEntry {
 	l.actor, l.actorName = u, name
+	if guildID != 0 {
+		l.guildID = guildID
+	}
 	return l
 }
 
@@ -149,16 +154,22 @@ func (l *logEntry) embed() *discordgo.MessageEmbed {
 		top, topName, phrase = l.actor, l.actorName, titlePhrases[l.title].actor
 	}
 	footer := l.footer
+	label := l.title // footer, next to the action icon: the server name, else the action
+	if l.guildID != 0 && bot.State != nil {
+		if gs := bot.State.GetGuild(l.guildID); gs != nil && gs.Name != "" {
+			label = gs.Name
+		}
+	}
 	e.Title = l.title
 	if top != nil {
 		// the big title says who and what, their avatar sits in the corner;
-		// the plain action name moves to the footer, next to its icon
+		// the action icon moves to the footer
 		e.Title = oneLiner(topName, top, titleRest(l.title, phrase))
 		e.Thumbnail = &discordgo.MessageEmbedThumbnail{URL: top.AvatarURL("128")}
-		footer = append([]string{l.title}, footer...)
+		footer = append([]string{label}, footer...)
 	}
 	if l.icon != "" && len(footer) == 0 {
-		footer = []string{l.title}
+		footer = []string{label}
 	}
 	if len(footer) > 0 {
 		e.Footer = &discordgo.MessageEmbedFooter{Text: strings.Join(footer, " • ")}

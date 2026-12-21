@@ -337,7 +337,7 @@ func handleMemberRemove(evt *eventsystem.EventData) (retry bool, err error) {
 	}
 
 	go func() {
-		l := newLog("member_leave", "Member Left", colorRed).byNamed(&u, leftName)
+		l := newLog("member_leave", "Member Left", colorRed).byNamed(mr.GuildID, &u, leftName)
 		l.field("Member", userRef(&u))
 		if !joinedAt.IsZero() {
 			l.field("Joined", ts(joinedAt))
