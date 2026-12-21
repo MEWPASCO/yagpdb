@@ -75,5 +75,6 @@ While it is parked, official updates still reach the live bot after the 2-day wa
 - Official files we edit, kept as small as possible:
   - `cmd/yagpdb/main.go`: one import + one `RegisterPlugin()` line per feature, marked `// AVARIA`.
   - `frontend/templates/cp_nav.html`: `{{if .Items}}` around the sidebar group, marked `AVARIA` (hides empty groups).
+  - `moderation/punishments.go`: ban DMs leave out the appeal link (the dashboard address) when the Appeal Ban button is on, marked `AVARIA`.
 - This readme lives in `.github/` so it never clashes with the official `README.md`.
 - If an official change ever does clash, the updater stops, keeps the old bot running and alerts. Then we fix the merge by hand on the PC and push.

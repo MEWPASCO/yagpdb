@@ -325,7 +325,11 @@ func (dm *punishDM) execute(source string) (string, error) {
 }
 
 func (dm *punishDM) deliver(executed string) {
-	executed = withBanAppealLink(executed, dm.appealLink)
+	// AVARIA: with the Appeal Ban button on, the button is the way to appeal, so the
+	// dashboard address (often a home-network IP) is not added to the DM text
+	if len(dm.extraButtons) == 0 {
+		executed = withBanAppealLink(executed, dm.appealLink)
+	}
 	if strings.TrimSpace(executed) == "" {
 		return
 	}
