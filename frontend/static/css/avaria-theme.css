@@ -5,24 +5,36 @@
 
 @font-face { font-family: "Inter"; src: url(/static/fonts/inter.woff2) format("woff2"); font-weight: 100 900; font-display: block; }
 
+/* size of the whole dashboard: bigger on big monitors, or what was picked in the menu behind your name (avaria-size.js) */
+html { --av-zoom: 1; zoom: var(--av-zoom); }
+@media (min-width: 1700px) { html { --av-zoom: 1.1; } }
+@media (min-width: 2200px) { html { --av-zoom: 1.2; } }
+/* scripts place these in real pixels: the box itself stays unscaled and what's inside is scaled */
+:is(.tooltip, .popover, .dropdown-menu, body > .select2-container, .CodeMirror, .CodeMirror-hints) { zoom: calc(1 / var(--av-zoom)); }
+:is(.tooltip, .popover, .dropdown-menu, body > .select2-container) > * { zoom: var(--av-zoom); }
+html :is(body, .body, .inner-wrapper, .content-with-menu, .inner-body) { min-height: calc(100vh / var(--av-zoom)) !important; }
+
 html.dark {
-	--av-frame: hsl(218, 15%, 9%);    /* header, sidebar, input fields */
-	--av-bg: hsl(218, 15%, 11%);      /* page */
-	--av-card: hsl(218, 15%, 13%);    /* cards */
-	--av-float: hsl(218, 15%, 14.5%); /* menus */
-	--av-hover: hsl(218, 15%, 16%);
-	--av-line: hsl(218, 15%, 18%);
-	--av-text: hsl(218, 10%, 70%);
-	--av-dim: hsl(218, 10%, 60%);
+	--av-frame: hsl(218, 14%, 10%);   /* header, sidebar, input fields */
+	--av-bg: hsl(218, 14%, 13%);      /* page */
+	--av-card: hsl(218, 14%, 16%);    /* cards */
+	--av-float: hsl(218, 14%, 18%);  /* menus */
+	--av-hover: hsl(218, 14%, 21%);
+	--av-line: hsl(218, 14%, 24%);
+	--av-strong: hsl(218, 14%, 95%);  /* titles: not pure white, that glares on dark */
+	--av-text: hsl(218, 12%, 84%);
+	--av-dim: hsl(218, 10%, 72%);
 	--av-accent: #3283cf;
 	--av-button: #2e79be;             /* one step darker, so white text stays readable */
 	--av-button-hover: #296baa;
-	--av-link: #70a8dd;
+	--av-link: #82b6e8;
 	--av-tint: rgba(50, 131, 207, .16);
 	--av-radius: 5px;
 	--av-font: "Inter", system-ui, "Segoe UI", Arial, sans-serif;
 
 	/* one size for every control, like in Pantry and Pandu: buttons, fields and dropdowns line up */
+	--av-fs: 15px;
+	--av-fs-sm: 14px;                 /* help texts, small buttons, tables */
 	--av-ctl: 40px;
 	--av-ctl-sm: 32px;
 	--av-gap: 16px;                   /* between cards, and between rows in a card */
@@ -39,10 +51,10 @@ html.dark body {
 
 	::selection { background: var(--av-accent); color: #fff; }
 
-	h1, h2, h3, h4, h5, h6 { color: #fff; font-family: var(--av-font); letter-spacing: 0; }
+	h1, h2, h3, h4, h5, h6 { color: var(--av-strong); font-family: var(--av-font); letter-spacing: 0; }
 	p { color: var(--av-text); }
 	hr { background: var(--av-line); border: 0; height: 1px; }
-	label:not(.btn, .custom-file-label, .tgl-btn) { color: hsl(218, 10%, 80%); }
+	label:not(.btn, .custom-file-label, .tgl-btn) { color: hsl(218, 12%, 88%); }
 	.text-muted, .help-block, .form-text:not(.premium-color) { color: var(--av-dim) !important; }
 	a:not(.btn, .nav-link, .notification-icon, .premium-color, [role="menuitem"], [data-toggle="dropdown"]) { color: var(--av-link); }
 	a:not(.btn, .nav-link, .notification-icon, .premium-color, [role="menuitem"], [data-toggle="dropdown"]):hover { color: #fff; }
@@ -60,6 +72,17 @@ html.dark body {
 	.userbox .dropdown-menu .divider { background: var(--av-line); }
 	.userbox .dropdown-menu a { border-radius: var(--av-radius); color: var(--av-text); }
 	.userbox .dropdown-menu a:hover { background: var(--av-tint); color: #fff; }
+	#userbox .dropdown-menu { left: auto !important; min-width: calc(250px * var(--av-zoom)); right: 0 !important; transform: none !important; }
+	.userbox .name { font-size: var(--av-fs-sm); line-height: 18px; }
+	.userbox .role { font-size: 12px; }
+	.userbox .dropdown-menu a { font-size: var(--av-fs-sm); }
+	.av-size { align-items: center; color: var(--av-text); display: flex; gap: 6px; padding: 4px 10px 8px; white-space: nowrap; }
+	.av-size span { margin-right: auto; padding-right: 8px; }
+	.av-size output { color: var(--av-strong); min-width: 42px; text-align: center; }
+	.av-size button { background: var(--av-hover); border: 1px solid var(--av-line); border-radius: var(--av-radius); color: var(--av-strong); height: 30px; min-width: 30px; padding: 0 8px; }
+	.av-size button:hover:not(:disabled) { background: var(--av-line); }
+	.av-size button:disabled { opacity: .4; }
+	.av-size button[aria-pressed="true"] { background: var(--av-button); border-color: var(--av-button); color: #fff; }
 	.notifications > li .notification-icon { background: var(--av-card); box-shadow: none; }
 	.notifications > li .notification-icon:hover { background: var(--av-hover); }
 
@@ -80,14 +103,14 @@ html.dark body {
 	/* ---- page ---- */
 	.inner-wrapper, .content-body { background: var(--av-bg); }
 	.page-header { background: var(--av-bg); border-left: 0; border-bottom: 1px solid var(--av-line); box-shadow: none; }
-	.page-header h2 { border-bottom: 0; color: #fff; font-weight: 600; }
+	.page-header h2 { border-bottom: 0; color: var(--av-strong); font-weight: 600; }
 	#loading-overlay { background: var(--av-bg); border-radius: 0; }
 	.loader { border-color: var(--av-line); border-left-color: var(--av-accent); }
 
 	/* ---- cards ---- */
 	.card { background: var(--av-card); border: 0; border-radius: var(--av-radius); box-shadow: none; }
 	.card-header { background: transparent; border-bottom: 1px solid var(--av-line); border-radius: var(--av-radius) var(--av-radius) 0 0; }
-	.card-title { color: #fff; font-weight: 600; }
+	.card-title { color: var(--av-strong); font-weight: 600; }
 	.card-body { background: transparent; border-radius: var(--av-radius) !important; box-shadow: none; }
 	.card-footer { background: transparent; border-top-color: var(--av-line); }
 	.card .card { background: var(--av-float); }
@@ -107,13 +130,13 @@ html.dark body {
 	/* ---- fields ---- */
 	.form-control, .input-group-text, .custom-select,
 	.select2-container--bootstrap .select2-selection,
-	.multiselect-native-select .multiselect { background-color: var(--av-frame); border: 1px solid var(--av-line); border-radius: var(--av-radius); box-shadow: none; color: hsl(218, 10%, 88%); }
+	.multiselect-native-select .multiselect { background-color: var(--av-frame); border: 1px solid var(--av-line); border-radius: var(--av-radius); box-shadow: none; color: hsl(218, 12%, 90%); }
 	.input-group > .form-control:not(:last-child) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 	.input-group > .form-control:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 	.form-control:focus { border-color: var(--av-accent); box-shadow: 0 0 0 1px var(--av-accent); }
 	.form-control::placeholder { color: var(--av-dim); }
 	.form-control:disabled, .form-control[readonly], fieldset[disabled] .form-control { background-color: var(--av-bg); color: var(--av-dim); }
-	select option, select optgroup { background: var(--av-float) !important; color: hsl(218, 10%, 88%); }
+	select option, select optgroup { background: var(--av-float) !important; color: hsl(218, 12%, 90%); }
 	.checkbox-custom label::before, .radio-custom label::before { background: var(--av-frame); border-color: hsl(218, 10%, 40%); }
 	.checkbox-custom input[type="checkbox"]:checked + label::before { background: var(--av-button); border-color: var(--av-button); }
 	.CodeMirror { background: var(--av-frame); border: 1px solid var(--av-line); border-radius: var(--av-radius); }
@@ -129,8 +152,8 @@ html.dark body {
 	:is(.btn-primary, .btn-success[type="submit"], #unsaved-changes-save-button):is(:hover, :focus, :active, .active) { background: var(--av-button-hover) !important; border-color: var(--av-button-hover) !important; }
 	.btn-danger { background: #c9343a; border-color: #c9343a; color: #fff; }
 	.btn-danger:is(:hover, :focus, :active, .active) { background: #a62a30 !important; border-color: #a62a30 !important; }
-	.btn-default, .btn-secondary, .btn-light { background: var(--av-hover); border-color: var(--av-line); color: hsl(218, 10%, 88%); }
-	.btn-default:is(:hover, :focus, :active, .active), .btn-secondary:is(:hover, :focus, :active, .active) { background: hsl(218, 15%, 21%); border-color: hsl(218, 15%, 24%); color: #fff; }
+	.btn-default, .btn-secondary, .btn-light { background: var(--av-hover); border-color: var(--av-line); color: hsl(218, 12%, 90%); }
+	.btn-default:is(:hover, :focus, :active, .active), .btn-secondary:is(:hover, :focus, :active, .active) { background: hsl(218, 14%, 26%); border-color: hsl(218, 14%, 30%); color: #fff; }
 
 	/* ---- menus and popups ---- */
 	.dropdown-menu, .multiselect-container, .select2-dropdown { background: var(--av-float); border: 1px solid var(--av-line); border-radius: var(--av-radius); color: var(--av-text); }
@@ -146,12 +169,12 @@ html.dark body {
 	/* ---- tables, code, notes ---- */
 	.table :is(th, td) { border-color: var(--av-line); }
 	.table :is(.tgl-btn, .form-group) { margin-bottom: 0 !important; vertical-align: middle; }
-	.table th { color: #fff; }
+	.table th { color: var(--av-strong); }
 	.table-striped > tbody > tr:nth-child(2n+1) > :is(td, th) { background: var(--av-float); }
 	.table-hover > tbody > tr:hover > :is(td, th) { background: var(--av-hover); }
 	:not(pre) > code { background: var(--av-tint); color: #a6cbea !important; padding: 1px 4px !important; }
 	pre { background: var(--av-frame); border: 1px solid var(--av-line); border-radius: var(--av-radius); color: var(--av-text); }
-	.alert { border: 0; border-left: 4px solid; border-radius: 0 var(--av-radius) var(--av-radius) 0; background: var(--av-float); color: hsl(218, 10%, 88%); }
+	.alert { border: 0; border-left: 4px solid; border-radius: 0 var(--av-radius) var(--av-radius) 0; background: var(--av-float); color: hsl(218, 12%, 90%); }
 	.close { color: #fff; opacity: .7; text-shadow: none; }
 	.close:hover { color: #fff; opacity: 1; }
 	.alert-success { border-color: #23a55a; }
@@ -162,17 +185,18 @@ html.dark body {
 	.badge-primary { background: var(--av-button); color: #fff; }
 
 	/* ==== sizes: one height for every control ==== */
-	font-size: 14px;
-	line-height: 1.5;
+	font-size: var(--av-fs);
+	line-height: 1.6;
+	font-weight: 430;                 /* Inter looks thin on dark */
 
-	.btn:not(.btn-xs, .btn-circle, .btn-link) { font-size: 14px; line-height: 20px; padding: calc((var(--av-ctl) - 22px) / 2) 16px; min-height: var(--av-ctl); }
-	.btn.btn-sm:not(.btn-circle, .btn-link, .btn-block), .table .btn:not(.btn-xs, .btn-circle, .btn-link) { font-size: 13px; padding: calc((var(--av-ctl-sm) - 22px) / 2) 12px; min-height: var(--av-ctl-sm); }
+	.btn:not(.btn-xs, .btn-circle, .btn-link) { font-size: var(--av-fs); line-height: 20px; padding: calc((var(--av-ctl) - 22px) / 2) 16px; min-height: var(--av-ctl); }
+	.btn.btn-sm:not(.btn-circle, .btn-link, .btn-block), .table .btn:not(.btn-xs, .btn-circle, .btn-link) { font-size: var(--av-fs-sm); padding: calc((var(--av-ctl-sm) - 22px) / 2) 12px; min-height: var(--av-ctl-sm); }
 	.page-header .page-docs-link { margin-top: 9px !important; }
 
-	.form-control.form-control.form-control, .input-group-text, .custom-select { font-size: 14px; line-height: 20px; padding: calc((var(--av-ctl) - 22px) / 2) 12px; min-height: var(--av-ctl); }
+	.form-control.form-control.form-control, .input-group-text, .custom-select { font-size: var(--av-fs); line-height: 20px; padding: calc((var(--av-ctl) - 22px) / 2) 12px; min-height: var(--av-ctl); }
 	select.form-control.form-control.form-control:not([multiple], [size]), input.form-control.form-control.form-control { height: var(--av-ctl); }
 	select.form-control.form-control.form-control:not([multiple], [size]) { padding-top: 0; padding-bottom: 0; }
-	.table .form-control.form-control.form-control { font-size: 13px; padding: calc((var(--av-ctl-sm) - 22px) / 2) 8px; min-height: var(--av-ctl-sm); }
+	.table .form-control.form-control.form-control { font-size: var(--av-fs-sm); padding: calc((var(--av-ctl-sm) - 22px) / 2) 8px; min-height: var(--av-ctl-sm); }
 	.table :is(select, input).form-control.form-control.form-control:not([multiple], [size]) { height: var(--av-ctl-sm); }
 
 	/* pickers with several choices are as wide as the other fields */
@@ -192,15 +216,17 @@ html.dark body {
 	.card-header { padding: 12px 20px; min-height: 50px; }
 	.card-header .form-group, .card-header :is(.tgl-btn, .tgl-desc, .card-title) { margin-top: 0 !important; margin-bottom: 0 !important; }
 	.card-body { padding: 20px; }
-	.card-title { font-size: 16px; line-height: 26px; }
+	.card-title { font-size: 17px; line-height: 26px; }
 	.form-group { margin-bottom: var(--av-gap); }
-	.form-group > label:not(.tgl-btn, .btn), .form-row label:not(.tgl-btn, .btn) { font-size: 14px; font-weight: 500; line-height: 20px; margin-bottom: 6px; }
-	.content-body :is(p, li, td, th) { font-size: 14px; line-height: 1.5; }
-	.content-body :is(.help-block, .form-text, small) { font-size: 13px; }
+	.form-group > label:not(.tgl-btn, .btn), .form-row label:not(.tgl-btn, .btn) { font-size: var(--av-fs); font-weight: 500; line-height: 20px; margin-bottom: 6px; }
+	.content-body :is(p, li, td, th) { font-size: var(--av-fs); line-height: 1.6; }
+	.content-body :is(p, .help-block, .form-text) { max-width: 90ch; } /* very long lines are hard to follow */
+	ul.nav-main li a.nav-link { font-size: var(--av-fs-sm); }
+	.content-body :is(.help-block, .form-text, small) { font-size: var(--av-fs-sm); }
 	.content-body p.help-block { margin: 6px 0 0; }
-	.content-body h4 { font-size: 16px; line-height: 24px; }
-	.content-body h5 { font-size: 14px; line-height: 20px; }
-	.nav-tabs .nav-link.nav-link { font-size: 14px; line-height: 20px; padding: 9px 14px; }
+	.content-body h4 { font-size: 17px; line-height: 24px; }
+	.content-body h5 { font-size: var(--av-fs); line-height: 20px; }
+	.nav-tabs .nav-link.nav-link { font-size: var(--av-fs); line-height: 20px; padding: 9px 14px; }
 	.table :is(th, td) { padding: 8px; vertical-align: middle; }
 	ul.nav-main > li > a.nav-link { padding-top: 10px; padding-bottom: 10px; }
 	ul.nav-main li .nav-children li a.nav-link { padding-top: 7px; padding-bottom: 7px; }
@@ -220,7 +246,7 @@ html.dark body {
 	/* what was still in the old colours */
 	.btn-outline-primary { border-color: var(--av-button); color: var(--av-link); }
 	.btn-outline-primary:is(:hover, :focus, :active, .active):not(:disabled) { background: var(--av-button) !important; border-color: var(--av-button) !important; color: #fff !important; }
-	.btn-info { background: var(--av-hover); border-color: var(--av-line); color: hsl(218, 10%, 88%); }
+	.btn-info { background: var(--av-hover); border-color: var(--av-line); color: hsl(218, 12%, 90%); }
 	.btn-info:is(:hover, :focus, :active, .active) { background: var(--av-line) !important; border-color: var(--av-line) !important; color: #fff; }
 	.border-info { border-color: var(--av-line) !important; }
 	.accordion .card { border-color: var(--av-line) !important; }
@@ -236,17 +262,17 @@ html.dark body {
 	select[data-plugin-multiselect]:not(.multiselect-native-select > select) { height: var(--av-ctl) !important; overflow: hidden; }
 	select[data-plugin-multiselect]:not(.multiselect-native-select > select) > * { display: none; }
 	/* the "Checking channel permissions" line under channel fields only takes room when something is missing */
-	select:is([data-requireperms-send], [data-requireperms-embed]) + .form-control-static { font-size: 13px; line-height: 1.5; margin: 6px 0 0; min-height: 0; padding: 0; }
+	select:is([data-requireperms-send], [data-requireperms-embed]) + .form-control-static { font-size: var(--av-fs-sm); line-height: 1.5; margin: 6px 0 0; min-height: 0; padding: 0; }
 	select:is([data-requireperms-send], [data-requireperms-embed]) + .form-control-static:is(:empty, :not(.text-danger)) { display: none; }
 	.text-danger { color: #fa777c !important; }
 
 	/* ==== messages at the top: a card in the middle instead of a bar over the whole page ==== */
-	.ui-pnotify.stack-bar-top { width: min(560px, 100vw - 32px) !important; left: calc(50vw - min(280px, 50vw - 16px)) !important; right: auto; padding-top: 12px; }
+	.ui-pnotify.stack-bar-top { --w: calc(100vw / var(--av-zoom)); width: min(560px, var(--w) - 32px) !important; left: calc(var(--w) / 2 - min(280px, var(--w) / 2 - 16px)) !important; right: auto; padding-top: 12px; }
 	.ui-pnotify.stack-bar-top .notification.notification { background: var(--av-float); border: 1px solid var(--av-line); border-left: 4px solid var(--av-accent); border-radius: var(--av-radius); box-shadow: 0 8px 24px rgba(0, 0, 0, .45); color: var(--av-text); min-height: 0 !important; padding: 12px 16px 12px 52px; }
 	.ui-pnotify.stack-bar-top .notification-success.notification { border-left-color: #23a55a; }
 	.ui-pnotify.stack-bar-top .notification-danger.notification { border-left-color: #da373c; }
-	.ui-pnotify.stack-bar-top .ui-pnotify-title { color: #fff; font-size: 14px; font-weight: 600; margin: 0 0 2px; }
-	.ui-pnotify.stack-bar-top .ui-pnotify-text { color: var(--av-dim); font-size: 13px; }
+	.ui-pnotify.stack-bar-top .ui-pnotify-title { color: #fff; font-size: var(--av-fs); font-weight: 600; margin: 0 0 2px; }
+	.ui-pnotify.stack-bar-top .ui-pnotify-text { color: var(--av-dim); font-size: var(--av-fs-sm); }
 	.ui-pnotify.stack-bar-top .notification .ui-pnotify-icon { top: 28px; width: 52px; }
 	.ui-pnotify.stack-bar-top .notification .ui-pnotify-icon > span { border: 0; font-size: 18px; height: 20px; line-height: 20px; margin: 0; width: 20px; }
 	.ui-pnotify.stack-bar-top .notification-success .ui-pnotify-icon > span { color: #23a55a; }

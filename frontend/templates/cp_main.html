@@ -58,7 +58,7 @@
 
     <!-- Theme Custom CSS -->
     <link rel="stylesheet" href="/static/css/custom.css?{{.StartedAtUnix}}">
-    {{if not .ClassicLook}}{{/* AVARIA: Discord-like look, switch on the Dashboard Layout page */}}<link rel="preload" href="/static/fonts/inter.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/static/css/avaria-theme.css?{{.StartedAtUnix}}">{{end}}
+    {{if not .ClassicLook}}{{/* AVARIA: Discord-like look, switch on the Dashboard Layout page */}}<link rel="preload" href="/static/fonts/inter.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/static/css/avaria-theme.css?{{.StartedAtUnix}}"><script src="/static/js/avaria-size.js?{{.StartedAtUnix}}"></script>{{end}}
 
     <!-- Head Libs -->
     <script src="/static/vendorr/modernizr/modernizr.js"></script>
