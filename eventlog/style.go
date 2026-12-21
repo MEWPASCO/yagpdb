@@ -141,20 +141,19 @@ func (l *logEntry) embed() *discordgo.MessageEmbed {
 		Description: trunc(strings.Join(l.rows(), rowGap), 4000),
 		Timestamp:   time.Now().UTC().Format(time.RFC3339),
 	}
-	top, topName := l.subject, l.subjectName
+	top, topName, phrase := l.subject, l.subjectName, l.phrase
+	if phrase == "" {
+		phrase = titlePhrases[l.title].subject
+	}
 	if top == nil {
-		top, topName = l.actor, l.actorName
+		top, topName, phrase = l.actor, l.actorName, titlePhrases[l.title].actor
 	}
 	footer := l.footer
 	e.Title = l.title
 	if top != nil {
 		// the big title says who and what, their avatar sits in the corner;
 		// the plain action name moves to the footer, next to its icon
-		rest := " · " + l.title
-		if l.phrase != "" {
-			rest = " " + l.phrase
-		}
-		e.Title = oneLiner(topName, top, rest)
+		e.Title = oneLiner(topName, top, titleRest(l.title, phrase))
 		e.Thumbnail = &discordgo.MessageEmbedThumbnail{URL: top.AvatarURL("128")}
 		footer = append([]string{l.title}, footer...)
 	}
