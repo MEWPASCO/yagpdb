@@ -51,7 +51,7 @@ If the merge clashes, the backup fails or the build fails, the running bot is le
 | Folder | Replaces | What it does |
 |---|---|---|
 | [`invitetracker/`](../invitetracker) | Invite Tracker bot | Works out which invite each new member used, posts it, `/invites` / `/inviteleaderboard` commands |
-| [`eventlog/`](../eventlog) | Elara logging | Message edit/delete logs (incl. saved copies of deleted images), channel, role, member, server and voice logs. One embed layout for all: who did it on top, an action icon in the corner, small row icons (uploaded once as the bot's own app emojis), name + ID under every mention. Voice moves name who was moved and by whom; VC-generator hops are one post. Skips bans/kicks/timeouts (the mod log has them) and, optionally, changes made by bots. Icons are drawn by `go run ./eventlog/genicons/main.go` |
+| [`eventlog/`](../eventlog) | Elara logging | Message edit/delete logs (incl. saved copies of deleted images), channel, role, member, server and voice logs. One embed layout for all: a sentence as title, the member's avatar in the corner, the same footer everywhere (action icon, server name, time), small row icons (uploaded once as the bot's own app emojis), name + ID under every mention. Voice moves name who was moved and by whom; VC-generator hops are one post. Never posts bans/kicks/timeouts (the mod log has them) and, optionally, changes made by bots. Icons are drawn by `go run ./eventlog/genicons/main.go` |
 | [`dashlayout/`](../dashlayout) | - | Dashboard Layout page (Core): hide unused sidebar pages, "New!" badges and Quick Setup. Also a 2-line edit in `frontend/templates/cp_nav.html` to hide empty groups |
 
 Commands work as slash commands, by mentioning the bot, or with the server prefix (`?` live, `--` test bot). Official YAGPDB turned prefix commands off by default in Sept 2026; we turn them back on with `YAGPDB_ENABLE_PREFIX_COMMANDS=true` in the NAS `docker-compose.yaml`.
@@ -78,6 +78,7 @@ While it is parked, official updates still reach the live bot after the 2-day wa
   - `moderation/punishments.go`: ban DMs leave out the appeal link (the dashboard address) when the Appeal Ban button is on, marked `AVARIA`.
   - `lib/discordgo/gateway.go`: the bot status only sends the custom-status line for `-type custom`, so "Watching …", "Competing in …" etc. show, marked `AVARIA`.
   - `moderation/modlog.go`: mod log posts use the event log style (built in `moderation/modlog_avaria.go` with `eventlog.NewPost`); the `reason` command works on old and new posts. Marked `AVARIA`.
+  - `moderation/commands.go`: the `report` command posts in the event log style (`avariaReportMessage` in `moderation/modlog_avaria.go`). Marked `AVARIA`.
   - `common/templates/context_funcs.go`: `sendDM` logs why a DM did not go out (closed DMs, rejected message) instead of dropping it silently. Marked `AVARIA`.
 - This readme lives in `.github/` so it never clashes with the official `README.md`.
 - If an official change ever does clash, the updater stops, keeps the old bot running and alerts. Then we fix the merge by hand on the PC and push.

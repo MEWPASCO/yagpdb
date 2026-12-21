@@ -5,6 +5,8 @@ package moderation
 // the reason command can still change it later.
 
 import (
+	"fmt"
+	"path"
 	"strings"
 
 	"github.com/botlabs-gg/yagpdb/v2/eventlog"
@@ -114,4 +116,33 @@ func avariaUpdateAuthor(author *discordgo.User, embed *discordgo.MessageEmbed) {
 		end = len(embed.Description) - start
 	}
 	embed.Description = embed.Description[:start] + eventlog.UserRef(author) + embed.Description[start+end:]
+}
+
+// avariaReportMessage is the report command's post for the staff. Only the roles set on the
+// dashboard are pinged, above the post.
+func avariaReportMessage(guildID int64, reporter, target *discordgo.User, reason, logLink string, channelID int64, pingRoles []int64) *discordgo.MessageSend {
+	p := eventlog.NewPost("member_report", "Member Reported", eventlog.ColorPurple).
+		About(guildID, target, "got reported").By(guildID, reporter, "By").UserField("Member", target).
+		Field("Channel", fmt.Sprintf("<#%d>\n-# %d", channelID, channelID)).
+		Field("Reason", reason)
+	if logLink != "" {
+		p.Button("Logs", logLink)
+	}
+	send := p.Message()
+	for _, r := range pingRoles {
+		send.Content += fmt.Sprintf("<@&%d> ", r)
+	}
+	send.AllowedMentions = discordgo.AllowedMentions{Parse: []discordgo.AllowedMentionType{discordgo.AllowedMentionTypeRoles}}
+	return send
+}
+
+// reattachIcon points the footer icon back at the post's own file. A post read back from
+// Discord has the file's web address there; saved like that, the icon could show up a
+// second time as a loose picture above the post.
+func reattachIcon(embed *discordgo.MessageEmbed) {
+	if embed.Footer == nil || !strings.Contains(embed.Footer.IconURL, "/attachments/") {
+		return
+	}
+	name, _, _ := strings.Cut(embed.Footer.IconURL, "?")
+	embed.Footer.IconURL = "attachment://" + path.Base(name)
 }

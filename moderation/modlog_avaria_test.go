@@ -83,3 +83,25 @@ func TestAvariaModlog(t *testing.T) {
 		t.Errorf("old style: %q %+v", old.Description, old.Author)
 	}
 }
+
+func TestAvariaReport(t *testing.T) {
+	reporter := &discordgo.User{ID: 1, Username: "mewpasco"}
+	target := &discordgo.User{ID: 2, Username: "goober"}
+	send := avariaReportMessage(0, reporter, target, "spam", "https://l", 7, []int64{8})
+	e := send.Embeds[0]
+	want := "**Member:** <@2>\n-# @goober · 2" + gap + "**By:** <@1>\n-# @mewpasco · 1" + gap + "**Channel:** <#7>\n-# 7" + gap + "**Reason:** spam"
+	if e.Title != "goober got reported" || e.Description != want {
+		t.Errorf("report: %q %q", e.Title, e.Description)
+	}
+	if send.Content != "<@&8> " || len(send.Files) != 1 || len(send.Components) != 1 {
+		t.Errorf("report: content %q, %d files, %d rows", send.Content, len(send.Files), len(send.Components))
+	}
+}
+
+func TestReattachIcon(t *testing.T) {
+	e := &discordgo.MessageEmbed{Footer: &discordgo.MessageEmbedFooter{IconURL: "https://cdn.discordapp.com/attachments/1/2/member_ban.png?ex=a&is=b"}}
+	reattachIcon(e)
+	if e.Footer.IconURL != "attachment://member_ban.png" {
+		t.Errorf("icon %q", e.Footer.IconURL)
+	}
+}
