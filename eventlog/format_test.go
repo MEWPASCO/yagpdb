@@ -55,8 +55,15 @@ func TestLayout(t *testing.T) {
 	if e.Description != want {
 		t.Errorf("description %q, want %q", e.Description, want)
 	}
-	if e.Author == nil || e.Author.Name != "mewpasco" || e.Thumbnail.URL != "attachment://voice_switch.png" || e.Footer.Text != "User ID: 5" {
+	if e.Author != nil || e.Thumbnail.URL != "attachment://voice_switch.png" || e.Footer.Text != "User ID: 5" {
 		t.Errorf("bad embed: %+v %+v %+v", e.Author, e.Thumbnail, e.Footer)
+	}
+	// someone else did it: a By row right after the subject
+	mod := &discordgo.User{ID: 9, Username: "boss"}
+	m := newLog("voice_move", "Member Moved", colorPurple).by(mod).field("Member", userRef(u)).field("To", "<#2>")
+	wantM := "**Member:** <@5>\n-# @mewpasco · 5" + rowGap + "**By:** <@9>\n-# @boss · 9" + rowGap + "**To:** <#2>"
+	if got := m.embed().Description; got != wantM {
+		t.Errorf("by row: %q, want %q", got, wantM)
 	}
 	var q logEntry
 	q.quote("Content", "line1\nline2")

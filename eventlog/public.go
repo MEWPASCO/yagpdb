@@ -20,10 +20,12 @@ func NewPost(icon, title string, color int) *Post {
 	return &Post{e: newLog(icon, title, color)}
 }
 
-// By sets who did it. nil leaves the top line empty.
-func (p *Post) By(u *discordgo.User) *Post {
+// By sets who did it: a row right after the first one, labelled e.g. "Moderator".
+// nil adds nothing.
+func (p *Post) By(u *discordgo.User, label string) *Post {
 	if u != nil {
 		p.e.by(u)
+		p.e.actorLabel = label
 	}
 	return p
 }
@@ -48,7 +50,5 @@ func (p *Post) Button(label, url string) *Post {
 // Message returns the finished post, ready for ChannelMessageSendComplex.
 func (p *Post) Message() *discordgo.MessageSend { return p.e.message() }
 
-// AuthorFor is the top line for a user, the same as every event log post has.
-func AuthorFor(u *discordgo.User) *discordgo.MessageEmbedAuthor {
-	return &discordgo.MessageEmbedAuthor{Name: displayName(u), IconURL: u.AvatarURL("64")}
-}
+// UserRef is a mention with "@name · ID" underneath, as in every row about a user.
+func UserRef(u *discordgo.User) string { return userRef(u) }
