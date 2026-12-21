@@ -47,7 +47,7 @@ func TestDescribeChange(t *testing.T) {
 
 func TestLayout(t *testing.T) {
 	u := &discordgo.User{ID: 5, Username: "mewpasco"}
-	l := newLog("voice_switch", "Voice Switched", colorPurple).by(u)
+	l := newLog("voice_switch", "Voice Switched", colorPurple).by(0, u)
 	l.field("Member", userRef(u)).field("From", "<#1>").field("To", "<#2>").field("Empty", "")
 	l.id("User", 5)
 	e := l.embed()
@@ -55,15 +55,21 @@ func TestLayout(t *testing.T) {
 	if e.Description != want {
 		t.Errorf("description %q, want %q", e.Description, want)
 	}
-	if e.Author != nil || e.Thumbnail.URL != "attachment://voice_switch.png" || e.Footer.Text != "User ID: 5" {
+	if e.Title != "" || e.Author == nil || e.Author.Name != "mewpasco · Voice Switched" || e.Thumbnail.URL != "attachment://voice_switch.png" || e.Footer.Text != "User ID: 5" {
 		t.Errorf("bad embed: %+v %+v %+v", e.Author, e.Thumbnail, e.Footer)
 	}
 	// someone else did it: a By row right after the subject
 	mod := &discordgo.User{ID: 9, Username: "boss"}
-	m := newLog("voice_move", "Member Moved", colorPurple).by(mod).field("Member", userRef(u)).field("To", "<#2>")
+	m := newLog("voice_move", "Member Moved", colorPurple).by(0, mod).about(0, u).field("Member", userRef(u)).field("To", "<#2>")
 	wantM := "**Member:** <@5>\n-# @mewpasco · 5" + rowGap + "**By:** <@9>\n-# @boss · 9" + rowGap + "**To:** <#2>"
 	if got := m.embed().Description; got != wantM {
 		t.Errorf("by row: %q, want %q", got, wantM)
+	}
+	if a := m.embed().Author; a == nil || a.Name != "mewpasco · Member Moved" {
+		t.Errorf("the moved member should be on top: %+v", a)
+	}
+	if e := newLog("message_delete", "Message Deleted", colorRed).embed(); e.Title != "Message Deleted" || e.Author != nil {
+		t.Errorf("nobody known: title expected: %+v", e)
 	}
 	var q logEntry
 	q.quote("Content", "line1\nline2")

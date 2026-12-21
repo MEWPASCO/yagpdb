@@ -145,7 +145,7 @@ func handleAuditLogEntry(evt *eventsystem.EventData) (retry bool, err error) {
 		return false, nil
 	}
 
-	l := newLog(info.icon, info.title, info.color).by(actor)
+	l := newLog(info.icon, info.title, info.color).by(entry.GuildID, actor)
 	writeTarget(l, gs, info, entry, changes)
 	n := 0
 	for _, c := range changes {
@@ -197,6 +197,7 @@ func writeTarget(l *logEntry, gs *dstate.GuildSet, info actionInfo, entry *disco
 	case kindMember:
 		if entry.TargetID != 0 {
 			l.field("Member", userIDRef(entry.GuildID, entry.TargetID))
+			l.about(entry.GuildID, lookupUser(entry.GuildID, entry.TargetID)) // the member on top
 		}
 		if opts != nil && opts.ChannelID != "" {
 			l.field("Channel", channelRef(gs, parseID(opts.ChannelID)))
