@@ -48,7 +48,7 @@ func (p *Post) UserField(label string, u *discordgo.User) *Post {
 	return p.Field(label, userRef(u))
 }
 
-// ID adds "<label> ID: <id>" to the footer.
+// ID adds a "<label> ID" row.
 func (p *Post) ID(label string, id int64) *Post { p.e.id(label, id); return p }
 
 // Button adds a link button under the post.

@@ -23,7 +23,7 @@ import (
 //	**Content:**              longer text as a quote
 //	> text
 //	**Reason:** ...           always last
-//	footer: [action icon] server name · IDs · time
+//	footer: [action icon] server name · time (the same on every post)
 //
 // Generate the icons with: go run ./eventlog/genicons/main.go
 
@@ -43,7 +43,6 @@ type logEntry struct {
 	color       int
 	actor       *discordgo.User
 	lines       []string
-	footer      []string
 	jump        string
 	jumpLabel   string
 	actorLabel  string
@@ -103,9 +102,10 @@ func (l *logEntry) quote(label, text string) *logEntry {
 	return l
 }
 
+// id adds an "<label> ID" row; the footer stays the same on every post.
 func (l *logEntry) id(label string, id int64) *logEntry {
 	if id != 0 {
-		l.footer = append(l.footer, fmt.Sprintf("%s ID: %d", label, id))
+		l.field(label+" ID", fmt.Sprint(id))
 	}
 	return l
 }
@@ -153,8 +153,8 @@ func (l *logEntry) embed() *discordgo.MessageEmbed {
 	if top == nil {
 		top, topName, phrase = l.actor, l.actorName, titlePhrases[l.title].actor
 	}
-	footer := l.footer
-	label := l.title // footer, next to the action icon: the server name, else the action
+	// footer, the same on every post: the action icon, the server name and the time
+	label := l.title // until the server is known
 	if l.guildID != 0 && bot.State != nil {
 		if gs := bot.State.GetGuild(l.guildID); gs != nil && gs.Name != "" {
 			label = gs.Name
@@ -162,20 +162,13 @@ func (l *logEntry) embed() *discordgo.MessageEmbed {
 	}
 	e.Title = l.title
 	if top != nil {
-		// the big title says who and what, their avatar sits in the corner;
-		// the action icon moves to the footer
+		// the big title says who and what, their avatar sits in the corner
 		e.Title = oneLiner(topName, top, titleRest(l.title, phrase))
 		e.Thumbnail = &discordgo.MessageEmbedThumbnail{URL: top.AvatarURL("128")}
-		footer = append([]string{label}, footer...)
 	}
-	if l.icon != "" && len(footer) == 0 {
-		footer = []string{label}
-	}
-	if len(footer) > 0 {
-		e.Footer = &discordgo.MessageEmbedFooter{Text: strings.Join(footer, " • ")}
-		if l.icon != "" {
-			e.Footer.IconURL = "attachment://" + l.icon + ".png"
-		}
+	e.Footer = &discordgo.MessageEmbedFooter{Text: label}
+	if l.icon != "" {
+		e.Footer.IconURL = "attachment://" + l.icon + ".png"
 	}
 	return e
 }
