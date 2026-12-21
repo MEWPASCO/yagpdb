@@ -101,6 +101,7 @@ func apply(tmpl web.TemplateData, conf *Config) {
 		filtered[cat] = out
 	}
 	tmpl["SidebarItems"] = filtered
+	tmpl["ClassicLook"] = conf.ClassicLook
 
 	if conf.HideQuickSetup {
 		tmpl["QuickSetupPending"] = false
@@ -163,7 +164,7 @@ func handlePost(w http.ResponseWriter, r *http.Request) any {
 			return tmpl
 		}
 		apply(tmpl, conf) // so the sidebar on this response already matches
-		tmpl.AddAlerts(web.SucessAlert("Saved. Reload the page (F5) if the sidebar hasn't changed yet."))
+		tmpl.AddAlerts(web.SucessAlert("Saved. Reload the page (F5) if you don't see the change yet."))
 	}
 	tmpl["LayoutConfig"] = conf
 	tmpl["LayoutGroups"] = pageGroups(tmpl, conf)
