@@ -55,7 +55,7 @@ func TestLayout(t *testing.T) {
 	if e.Description != want {
 		t.Errorf("description %q, want %q", e.Description, want)
 	}
-	if e.Title != "mewpasco · Voice Switched" || e.Author != nil || !strings.Contains(e.Thumbnail.URL, "/avatars/") && !strings.Contains(e.Thumbnail.URL, "/embed/avatars/") || e.Footer.Text != "Voice Switched • User ID: 5" || e.Footer.IconURL != "attachment://voice_switch.png" {
+	if e.Title != "mewpasco switched voice channels" || e.Author != nil || !strings.Contains(e.Thumbnail.URL, "/avatars/") && !strings.Contains(e.Thumbnail.URL, "/embed/avatars/") || e.Footer.Text != "Voice Switched • User ID: 5" || e.Footer.IconURL != "attachment://voice_switch.png" {
 		t.Errorf("bad embed: %+v %+v %+v", e.Author, e.Thumbnail, e.Footer)
 	}
 	// someone else did it: a By row right after the subject
@@ -65,7 +65,7 @@ func TestLayout(t *testing.T) {
 	if got := m.embed().Description; got != wantM {
 		t.Errorf("by row: %q, want %q", got, wantM)
 	}
-	if me := m.embed(); me.Title != "mewpasco · Member Moved" || !strings.Contains(me.Thumbnail.URL, "/5/") && !strings.Contains(me.Thumbnail.URL, "avatars") {
+	if me := m.embed(); me.Title != "mewpasco was moved to another voice channel" || !strings.Contains(me.Thumbnail.URL, "/5/") && !strings.Contains(me.Thumbnail.URL, "avatars") {
 		t.Errorf("the moved member should be on top: %+v %+v", me.Title, me.Thumbnail)
 	}
 	if e := newLog("message_delete", "Message Deleted", colorRed).embed(); e.Title != "Message Deleted" || e.Thumbnail != nil || e.Footer == nil || e.Footer.IconURL != "attachment://message_delete.png" {
@@ -130,6 +130,30 @@ func TestIconsExist(t *testing.T) {
 	for _, n := range names {
 		if _, err := iconFS.ReadFile("assets/icons/" + n + ".png"); err != nil {
 			t.Errorf("missing icon %s", n)
+		}
+	}
+}
+
+func TestTitlePhrases(t *testing.T) {
+	boss := &discordgo.User{ID: 9, Username: "boss"}
+	cases := []struct {
+		l    *logEntry
+		want string
+	}{
+		{newLog("message_delete", "Message Deleted", colorRed).by(0, boss), "boss's message was deleted"},
+		{newLog("channel_create", "Channel Created", colorGreen).by(0, boss), "boss created a channel"},
+		{newLog("member_ban", "Member Banned", colorRed).by(0, boss), "boss banned a member"},
+		{newLog("member_ban", "Member Banned", colorRed).by(0, boss).about(0, &discordgo.User{ID: 5, Username: "x"}), "x got banned"},
+		{newLog("server_update", "Something New", colorYellow).by(0, boss), "boss · Something New"},
+	}
+	for _, c := range cases {
+		if got := c.l.embed().Title; got != c.want {
+			t.Errorf("got %q, want %q", got, c.want)
+		}
+	}
+	for _, info := range auditActions {
+		if _, ok := titlePhrases[info.title]; !ok {
+			t.Errorf("no phrase for %q", info.title)
 		}
 	}
 }
