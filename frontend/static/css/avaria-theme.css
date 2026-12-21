@@ -3,6 +3,8 @@
    Loaded last by cp_main.html unless "classic look" is on (Dashboard Layout page).
    Only touches the dark theme; the light theme stays as it is. */
 
+@font-face { font-family: "Inter"; src: url(/static/fonts/inter.woff2) format("woff2"); font-weight: 100 900; font-display: block; }
+
 html.dark {
 	--av-frame: hsl(218, 15%, 9%);    /* header, sidebar, input fields */
 	--av-bg: hsl(218, 15%, 11%);      /* page */
@@ -18,7 +20,12 @@ html.dark {
 	--av-link: #70a8dd;
 	--av-tint: rgba(50, 131, 207, .16);
 	--av-radius: 5px;
-	--av-font: "Inter", "Open Sans", "Noto Sans", Arial, sans-serif;
+	--av-font: "Inter", system-ui, "Segoe UI", Arial, sans-serif;
+
+	/* one size for every control, like in Pantry and Pandu: buttons, fields and dropdowns line up */
+	--av-ctl: 40px;
+	--av-ctl-sm: 32px;
+	--av-gap: 16px;                   /* between cards, and between rows in a card */
 
 	background: var(--av-bg);
 	color-scheme: dark;
@@ -112,21 +119,14 @@ html.dark body {
 	.CodeMirror { background: var(--av-frame); border: 1px solid var(--av-line); border-radius: var(--av-radius); }
 	.CodeMirror-gutters { background: var(--av-frame); }
 
-	/* ---- switches ---- */
-	.tgl-flat + .tgl-btn { --h: 1.7em; width: 3em; min-width: 3em; height: var(--h); flex-shrink: 0; padding: 3px; border: 0; border-radius: 2em; background: hsl(218, 10%, 38%); }
-	.tgl-flat.tgl-sm + .tgl-btn, .tgl-compact .tgl-flat + .tgl-btn { --h: 1.4em; width: 2.5em; min-width: 2.5em; }
-	.tgl-flat + .tgl-btn::after { width: calc(var(--h) - 6px); height: calc(var(--h) - 6px); border-radius: 50%; background: #fff; }
-	.tgl-flat:checked + .tgl-btn { background: var(--av-accent); }
-	.tgl-flat:checked + .tgl-btn::after { left: calc(100% - var(--h) + 6px); background: #fff; }
-
 	/* ---- buttons ---- */
 	.btn { border-radius: var(--av-radius); text-shadow: none; }
 	.btn-group > .btn:not(:first-child) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 	.btn-group > .btn:not(:last-child):not(.dropdown-toggle) { border-top-right-radius: 0; border-bottom-right-radius: 0; }
-	.btn-primary { background: var(--av-button); border-color: var(--av-button); color: #fff; }
-	.btn-primary:is(:hover, :focus, :active, .active) { background: var(--av-button-hover) !important; border-color: var(--av-button-hover) !important; }
 	.btn-success { background: #248046; border-color: #248046; color: #fff; }
 	.btn-success:is(:hover, :focus, :active, .active) { background: #1a6334 !important; border-color: #1a6334 !important; }
+	.btn-primary, .btn-success[type="submit"], #unsaved-changes-save-button { background: var(--av-button); border-color: var(--av-button); color: #fff; }
+	:is(.btn-primary, .btn-success[type="submit"], #unsaved-changes-save-button):is(:hover, :focus, :active, .active) { background: var(--av-button-hover) !important; border-color: var(--av-button-hover) !important; }
 	.btn-danger { background: #c9343a; border-color: #c9343a; color: #fff; }
 	.btn-danger:is(:hover, :focus, :active, .active) { background: #a62a30 !important; border-color: #a62a30 !important; }
 	.btn-default, .btn-secondary, .btn-light { background: var(--av-hover); border-color: var(--av-line); color: hsl(218, 10%, 88%); }
@@ -145,6 +145,7 @@ html.dark body {
 
 	/* ---- tables, code, notes ---- */
 	.table :is(th, td) { border-color: var(--av-line); }
+	.table :is(.tgl-btn, .form-group) { margin-bottom: 0 !important; vertical-align: middle; }
 	.table th { color: #fff; }
 	.table-striped > tbody > tr:nth-child(2n+1) > :is(td, th) { background: var(--av-float); }
 	.table-hover > tbody > tr:hover > :is(td, th) { background: var(--av-hover); }
@@ -159,4 +160,80 @@ html.dark body {
 	.alert-danger { border-color: #da373c; }
 	.badge-success { background: #248046; color: #fff; }
 	.badge-primary { background: var(--av-button); color: #fff; }
+
+	/* ==== sizes: one height for every control ==== */
+	font-size: 14px;
+	line-height: 1.5;
+
+	.btn:not(.btn-xs, .btn-circle, .btn-link) { font-size: 14px; line-height: 20px; padding: calc((var(--av-ctl) - 22px) / 2) 16px; min-height: var(--av-ctl); }
+	.btn.btn-sm:not(.btn-circle, .btn-link, .btn-block), .table .btn:not(.btn-xs, .btn-circle, .btn-link) { font-size: 13px; padding: calc((var(--av-ctl-sm) - 22px) / 2) 12px; min-height: var(--av-ctl-sm); }
+	.page-header .page-docs-link { margin-top: 9px !important; }
+
+	.form-control.form-control.form-control, .input-group-text, .custom-select { font-size: 14px; line-height: 20px; padding: calc((var(--av-ctl) - 22px) / 2) 12px; min-height: var(--av-ctl); }
+	select.form-control.form-control.form-control:not([multiple], [size]), input.form-control.form-control.form-control { height: var(--av-ctl); }
+	select.form-control.form-control.form-control:not([multiple], [size]) { padding-top: 0; padding-bottom: 0; }
+	.table .form-control.form-control.form-control { font-size: 13px; padding: calc((var(--av-ctl-sm) - 22px) / 2) 8px; min-height: var(--av-ctl-sm); }
+	.table :is(select, input).form-control.form-control.form-control:not([multiple], [size]) { height: var(--av-ctl-sm); }
+
+	/* pickers with several choices are as wide as the other fields */
+	.multiselect-native-select { display: block; width: 100%; }
+	.multiselect-native-select > .btn-group { display: flex; width: 100%; }
+	.multiselect-native-select .multiselect { flex: 1; min-width: 0; padding-left: 12px; padding-right: 28px; position: relative; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.multiselect-native-select .multiselect::after, .multiselect-native-select .multiselect .caret { position: absolute; right: 12px; top: calc(50% - 2px); }
+	.multiselect-native-select .multiselect-container { min-width: 100%; max-height: 320px; overflow-y: auto; }
+
+	.tgl-flat.tgl-flat.tgl-flat + .tgl-btn { width: 40px; min-width: 40px; height: 24px; flex-shrink: 0; padding: 3px; border: 0; border-radius: 12px; background: hsl(218, 10%, 38%); }
+	.tgl-flat.tgl-flat.tgl-flat + .tgl-btn::after { width: 18px; height: 18px; border-radius: 50%; background: #fff; }
+	.tgl-flat.tgl-flat.tgl-flat:checked + .tgl-btn { background: var(--av-accent); }
+	.tgl-flat.tgl-flat.tgl-flat:checked + .tgl-btn::after { left: 16px; background: #fff; }
+
+	/* same spacing everywhere */
+	.card { margin: 0 0 var(--av-gap) !important; }
+	.card-header { padding: 12px 20px; min-height: 50px; }
+	.card-header .form-group, .card-header :is(.tgl-btn, .tgl-desc, .card-title) { margin-top: 0 !important; margin-bottom: 0 !important; }
+	.card-body { padding: 20px; }
+	.card-title { font-size: 16px; line-height: 26px; }
+	.form-group { margin-bottom: var(--av-gap); }
+	.form-group > label:not(.tgl-btn, .btn), .form-row label:not(.tgl-btn, .btn) { font-size: 14px; font-weight: 500; line-height: 20px; margin-bottom: 6px; }
+	.content-body :is(p, li, td, th) { font-size: 14px; line-height: 1.5; }
+	.content-body :is(.help-block, .form-text, small) { font-size: 13px; }
+	.content-body p.help-block { margin: 6px 0 0; }
+	.content-body h4 { font-size: 16px; line-height: 24px; }
+	.content-body h5 { font-size: 14px; line-height: 20px; }
+	.nav-tabs .nav-link.nav-link { font-size: 14px; line-height: 20px; padding: 9px 14px; }
+	.table :is(th, td) { padding: 8px; vertical-align: middle; }
+	ul.nav-main > li > a.nav-link { padding-top: 10px; padding-bottom: 10px; }
+	ul.nav-main li .nav-children li a.nav-link { padding-top: 7px; padding-bottom: 7px; }
+
+	/* ==== nothing jumps while a page loads ==== */
+	/* the first load stays covered until the scripts have opened the menu and built the pickers */
+	&:not(:has(#menu .nav-active)) #loading-overlay { opacity: 1; }
+	/* a picker is a tall list until its script runs */
+	select[data-plugin-multiselect]:not(.multiselect-native-select > select) { height: var(--av-ctl) !important; overflow: hidden; }
+	select[data-plugin-multiselect]:not(.multiselect-native-select > select) > * { display: none; }
+	/* the "Checking channel permissions" line under channel fields only takes room when something is missing */
+	select:is([data-requireperms-send], [data-requireperms-embed]) + .form-control-static { font-size: 13px; line-height: 1.5; margin: 6px 0 0; min-height: 0; padding: 0; }
+	select:is([data-requireperms-send], [data-requireperms-embed]) + .form-control-static:is(:empty, :not(.text-danger)) { display: none; }
+	.text-danger { color: #fa777c !important; }
+
+	/* ==== messages at the top: a card in the middle instead of a bar over the whole page ==== */
+	.ui-pnotify.stack-bar-top { width: min(560px, 100vw - 32px) !important; left: calc(50vw - min(280px, 50vw - 16px)) !important; right: auto; padding-top: 12px; }
+	.ui-pnotify.stack-bar-top .notification.notification { background: var(--av-float); border: 1px solid var(--av-line); border-left: 4px solid var(--av-accent); border-radius: var(--av-radius); box-shadow: 0 8px 24px rgba(0, 0, 0, .45); color: var(--av-text); min-height: 0 !important; padding: 12px 16px 12px 52px; }
+	.ui-pnotify.stack-bar-top .notification-success.notification { border-left-color: #23a55a; }
+	.ui-pnotify.stack-bar-top .notification-danger.notification { border-left-color: #da373c; }
+	.ui-pnotify.stack-bar-top .ui-pnotify-title { color: #fff; font-size: 14px; font-weight: 600; margin: 0 0 2px; }
+	.ui-pnotify.stack-bar-top .ui-pnotify-text { color: var(--av-dim); font-size: 13px; }
+	.ui-pnotify.stack-bar-top .notification .ui-pnotify-icon { top: 28px; width: 52px; }
+	.ui-pnotify.stack-bar-top .notification .ui-pnotify-icon > span { border: 0; font-size: 18px; height: 20px; line-height: 20px; margin: 0; width: 20px; }
+	.ui-pnotify.stack-bar-top .notification-success .ui-pnotify-icon > span { color: #23a55a; }
+	.ui-pnotify.stack-bar-top .notification-danger .ui-pnotify-icon > span { color: #f23f43; }
+
+	/* ==== phones: bigger to tap ==== */
+	@media (max-width: 767px) {
+		--av-ctl: 44px;
+		--av-ctl-sm: 40px;
+		--av-gap: 12px;
+		.card-header { padding: 12px; }
+		.card-body { padding: 12px !important; }
+	}
 }
