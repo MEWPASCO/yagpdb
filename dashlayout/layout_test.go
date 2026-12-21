@@ -89,6 +89,9 @@ func TestClassicLook(t *testing.T) {
 		if got := strings.Contains(out.String(), "avaria-theme.css"); got == classic {
 			t.Errorf("classic=%v, but avaria-theme.css loaded=%v", classic, got)
 		}
+		if got := strings.Contains(out.String(), "avaria-size.js"); got == classic {
+			t.Errorf("classic=%v, but avaria-size.js loaded=%v", classic, got)
+		}
 	}
 	if _, err := os.Stat("../frontend/static/css/avaria-theme.css"); err != nil {
 		t.Error(err)

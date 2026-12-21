@@ -1,15 +1,15 @@
 /* AVARIA: look of the template editors, together with avaria-editor.js. Loaded by "codemirror_assets" unless the classic look is on. */
 
 /* grows with the text up to 60 % of the window, then scrolls; dragging the corner sets any height */
-.CodeMirror.cm-s-ayu-mirage { background: var(--av-frame, #14171c); border: 1px solid var(--av-line, #272c34); border-radius: 5px; color: #d5d9e0; display: flex; flex-direction: column; font: 13px/20px ui-monospace, "Cascadia Code", Consolas, Menlo, monospace; height: auto; min-height: 110px; }
-.CodeMirror.cm-s-ayu-mirage .CodeMirror-scroll { flex: 1 1 auto; height: auto; max-height: max(60vh, 240px); min-height: 0; }
+.CodeMirror.cm-s-ayu-mirage { background: var(--av-frame, #14171c); border: 1px solid var(--av-line, #272c34); border-radius: 5px; color: #d5d9e0; display: flex; flex-direction: column; font: calc(14px * var(--av-zoom, 1))/calc(22px * var(--av-zoom, 1)) ui-monospace, "Cascadia Code", Consolas, Menlo, monospace; height: auto; min-height: calc(110px * var(--av-zoom, 1)); }
+.CodeMirror.cm-s-ayu-mirage .CodeMirror-scroll { flex: 1 1 auto; height: auto; max-height: max(60vh, calc(240px * var(--av-zoom, 1))); min-height: 0; }
 .CodeMirror.cm-s-ayu-mirage[style*="height"] .CodeMirror-scroll { flex-basis: 0; max-height: none; }
-.CodeMirror.cm-s-ayu-mirage .CodeMirror-vscrollbar { bottom: 31px !important; }
+.CodeMirror.cm-s-ayu-mirage .CodeMirror-vscrollbar { bottom: calc(31px * var(--av-zoom, 1)) !important; }
 .CodeMirror.cm-s-ayu-mirage.CodeMirror-focused { border-color: var(--av-accent, #3283cf); box-shadow: 0 0 0 1px var(--av-accent, #3283cf); }
-.cm-s-ayu-mirage .CodeMirror-lines { padding: 10px 0; }
-.cm-s-ayu-mirage pre.CodeMirror-line, .cm-s-ayu-mirage pre.CodeMirror-line-like { font: inherit; padding: 0 12px; }
+.cm-s-ayu-mirage .CodeMirror-lines { padding: calc(10px * var(--av-zoom, 1)) 0; }
+.cm-s-ayu-mirage pre.CodeMirror-line, .cm-s-ayu-mirage pre.CodeMirror-line-like { font: inherit; padding: 0 calc(12px * var(--av-zoom, 1)); }
 .cm-s-ayu-mirage .CodeMirror-gutters { background: transparent; border: 0; }
-.cm-s-ayu-mirage .CodeMirror-linenumber { color: #6b7482; min-width: 26px; padding: 0 4px 0 8px; }
+.cm-s-ayu-mirage .CodeMirror-linenumber { color: #6b7482; min-width: calc(26px * var(--av-zoom, 1)); padding: 0 calc(4px * var(--av-zoom, 1)) 0 calc(8px * var(--av-zoom, 1)); }
 .cm-s-ayu-mirage .CodeMirror-activeline .CodeMirror-linenumber { color: #d5d9e0; }
 .cm-s-ayu-mirage .CodeMirror-activeline-background { background: transparent; }
 .cm-s-ayu-mirage.CodeMirror-focused .CodeMirror-activeline-background { background: rgba(255, 255, 255, .035); }
@@ -36,27 +36,27 @@
 .cm-s-ayu-mirage .cm-searching { background: rgba(229, 205, 130, .35); border-radius: 2px; }
 
 /* bar under the text */
-.av-editor-bar { align-items: center; background: rgba(255, 255, 255, .025); border-top: 1px solid var(--av-line, #272c34); color: #9aa3b0; display: flex; flex: none; font: 12px/18px var(--av-font, sans-serif); gap: 2px; min-height: 31px; padding: 1px 20px 1px 10px; position: relative; z-index: 5; }
-.av-editor-bar button { background: none; border: 0; border-radius: 4px; color: inherit; cursor: pointer; font: inherit; height: 26px; min-width: 30px; padding: 0 7px; }
+.av-editor-bar { align-items: center; background: rgba(255, 255, 255, .025); border-top: 1px solid var(--av-line, #272c34); color: #9aa3b0; display: flex; flex: none; font: calc(13px * var(--av-zoom, 1))/calc(20px * var(--av-zoom, 1)) var(--av-font, sans-serif); gap: calc(2px * var(--av-zoom, 1)); min-height: calc(31px * var(--av-zoom, 1)); padding: calc(1px * var(--av-zoom, 1)) calc(20px * var(--av-zoom, 1)) calc(1px * var(--av-zoom, 1)) calc(10px * var(--av-zoom, 1)); position: relative; z-index: 5; }
+.av-editor-bar button { background: none; border: 0; border-radius: 4px; color: inherit; cursor: pointer; font: inherit; height: calc(26px * var(--av-zoom, 1)); min-width: calc(30px * var(--av-zoom, 1)); padding: 0 calc(7px * var(--av-zoom, 1)); }
 .av-editor-bar button:hover { background: rgba(255, 255, 255, .08); color: #fff; }
-.av-editor-bar .av-problem { color: #fa777c; flex: 0 1 auto; height: auto; min-height: 26px; order: -1; text-align: left; }
+.av-editor-bar .av-problem { color: #fa777c; flex: 0 1 auto; height: auto; min-height: calc(26px * var(--av-zoom, 1)); order: -1; text-align: left; }
 .av-editor-bar .av-problem:empty { display: none; }
 .av-editor-bar .av-place { margin-right: auto; white-space: nowrap; }
-.av-editor-bar .av-problem:not(:empty) + .av-place { margin-left: 8px; }
+.av-editor-bar .av-problem:not(:empty) + .av-place { margin-left: calc(8px * var(--av-zoom, 1)); }
 
 /* find box */
-.cm-s-ayu-mirage .CodeMirror-dialog { align-items: center; background: var(--av-float, #20252c); border: 0; border-bottom: 1px solid var(--av-line, #272c34); color: #d5d9e0; font: 13px/20px var(--av-font, sans-serif); padding: 6px 10px; z-index: 15; }
-.cm-s-ayu-mirage .CodeMirror-dialog input { background: var(--av-frame, #14171c); border: 1px solid #3a414c; border-radius: 4px; color: #fff; font: inherit; height: 28px; max-width: 60%; padding: 0 8px; width: 16em !important; }
+.cm-s-ayu-mirage .CodeMirror-dialog { align-items: center; background: var(--av-float, #20252c); border: 0; border-bottom: 1px solid var(--av-line, #272c34); color: #d5d9e0; font: calc(14px * var(--av-zoom, 1))/calc(22px * var(--av-zoom, 1)) var(--av-font, sans-serif); padding: calc(6px * var(--av-zoom, 1)) calc(10px * var(--av-zoom, 1)); z-index: 15; }
+.cm-s-ayu-mirage .CodeMirror-dialog input { background: var(--av-frame, #14171c); border: 1px solid #3a414c; border-radius: 4px; color: #fff; font: inherit; height: calc(28px * var(--av-zoom, 1)); max-width: 60%; padding: 0 calc(8px * var(--av-zoom, 1)); width: 16em !important; }
 .cm-s-ayu-mirage .CodeMirror-dialog span { color: #9aa3b0 !important; }
 /* the text moves down, so the box never covers what it found */
-.CodeMirror.cm-s-ayu-mirage:has(> .CodeMirror-dialog-top) .CodeMirror-scroll { margin-top: 41px; }
-.CodeMirror.cm-s-ayu-mirage:has(> .CodeMirror-dialog-top) .CodeMirror-vscrollbar { top: 41px; }
+.CodeMirror.cm-s-ayu-mirage:has(> .CodeMirror-dialog-top) .CodeMirror-scroll { margin-top: calc(41px * var(--av-zoom, 1)); }
+.CodeMirror.cm-s-ayu-mirage:has(> .CodeMirror-dialog-top) .CodeMirror-vscrollbar { top: calc(41px * var(--av-zoom, 1)); }
 
 /* suggestions */
-.CodeMirror-hints { background: var(--av-float, #20252c); border: 1px solid #3a414c; border-radius: 5px; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); font: 13px/20px ui-monospace, "Cascadia Code", Consolas, Menlo, monospace; max-height: 224px; padding: 4px; z-index: 10100; }
-.CodeMirror-hints .CodeMirror-hint { border-radius: 4px; color: #d5d9e0; max-width: none; padding: 3px 10px 3px 6px; }
+.CodeMirror-hints { background: var(--av-float, #20252c); border: 1px solid #3a414c; border-radius: 5px; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); font: calc(14px * var(--av-zoom, 1))/calc(22px * var(--av-zoom, 1)) ui-monospace, "Cascadia Code", Consolas, Menlo, monospace; max-height: calc(224px * var(--av-zoom, 1)); padding: calc(4px * var(--av-zoom, 1)); z-index: 10100; }
+.CodeMirror-hints .CodeMirror-hint { border-radius: 4px; color: #d5d9e0; max-width: none; padding: calc(3px * var(--av-zoom, 1)) calc(10px * var(--av-zoom, 1)) calc(3px * var(--av-zoom, 1)) calc(6px * var(--av-zoom, 1)); }
 .CodeMirror-hints .CodeMirror-hint-active { background: var(--av-button, #2e79be); color: #fff; }
-.av-hint::before { display: inline-block; font-weight: 600; text-align: center; width: 20px; }
+.av-hint::before { display: inline-block; font-weight: 600; text-align: center; width: calc(20px * var(--av-zoom, 1)); }
 .av-hint-function::before { color: #e5cd82; content: "ƒ"; }
 .av-hint-word::before { color: #d58fe0; content: "#"; }
 .av-hint-variable::before { color: #8fd0f5; content: "$"; }
@@ -76,9 +76,9 @@ html body .CodeMirror.cm-s-ayu-mirage.CodeMirror-fullscreen { border: 0; border-
 
 @media (max-width: 767px) {
 	/* iPhones zoom the whole page into fields with smaller text */
-	.CodeMirror.cm-s-ayu-mirage { font-size: 16px; line-height: 23px; }
+	.CodeMirror.cm-s-ayu-mirage { font-size: calc(16px * var(--av-zoom, 1)); line-height: calc(23px * var(--av-zoom, 1)); }
 	.av-editor-bar .av-place { font-size: 0; }
-	.av-editor-bar button { height: 36px; min-width: 40px; }
-	.CodeMirror.cm-s-ayu-mirage .CodeMirror-vscrollbar { bottom: 41px !important; }
-	.av-editor-bar { min-height: 41px; }
+	.av-editor-bar button { height: calc(36px * var(--av-zoom, 1)); min-width: calc(40px * var(--av-zoom, 1)); }
+	.CodeMirror.cm-s-ayu-mirage .CodeMirror-vscrollbar { bottom: calc(41px * var(--av-zoom, 1)) !important; }
+	.av-editor-bar { min-height: calc(41px * var(--av-zoom, 1)); }
 }

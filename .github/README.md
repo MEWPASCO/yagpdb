@@ -75,7 +75,7 @@ While it is parked, official updates still reach the live bot after the 2-day wa
 - Official files we edit, kept as small as possible:
   - `cmd/yagpdb/main.go`: one import + one `RegisterPlugin()` line per feature, marked `// AVARIA`.
   - `frontend/templates/cp_nav.html`: `{{if .Items}}` around the sidebar group, marked `AVARIA` (hides empty groups).
-  - `frontend/templates/cp_main.html`: one line that loads `avaria-theme.css` unless the classic look is on. Also a block that loads the better template editors: `frontend/static/js/avaria-editor.js`, `frontend/static/css/avaria-editor.css` and the CodeMirror add-ons in `frontend/static/vendorr/codemirror/addon/` that upstream removed. Both marked `AVARIA`.
+  - `frontend/templates/cp_main.html`: one line that loads `avaria-theme.css` and `avaria-size.js` (dashboard size, in the menu behind your name) unless the classic look is on. Also a block that loads the better template editors: `frontend/static/js/avaria-editor.js`, `frontend/static/css/avaria-editor.css` and the CodeMirror add-ons in `frontend/static/vendorr/codemirror/addon/` that upstream removed. Both marked `AVARIA`.
   - `moderation/punishments.go`: ban DMs leave out the appeal link (the dashboard address) when the Appeal Ban button is on, marked `AVARIA`.
   - `lib/discordgo/gateway.go`: the bot status only sends the custom-status line for `-type custom`, so "Watching …", "Competing in …" etc. show, marked `AVARIA`.
   - `moderation/modlog.go`: mod log posts use the event log style (built in `moderation/modlog_avaria.go` with `eventlog.NewPost`); the `reason` command works on old and new posts. Marked `AVARIA`.
