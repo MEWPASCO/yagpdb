@@ -5,7 +5,6 @@ package moderation
 // the reason command can still change it later.
 
 import (
-	"fmt"
 	"strings"
 
 	"github.com/botlabs-gg/yagpdb/v2/eventlog"
@@ -72,7 +71,10 @@ func footerRow(footer string) (label, value string) {
 
 func avariaModlogMessage(author *discordgo.User, action ModlogAction, target *discordgo.User, reason, logLink string) *discordgo.MessageSend {
 	s := styleFor(action)
-	p := eventlog.NewPost(s.icon, s.title, s.color).By(author).UserField("Member", target)
+	p := eventlog.NewPost(s.icon, s.title, s.color).By(author, "Moderator").UserField("Member", target)
+	if author == nil {
+		p.Field("Moderator", unknownModerator)
+	}
 	if role := roleFromPrefix(action.Prefix); role != "" {
 		p.Field("Role", "`"+role+"`")
 	}
@@ -86,18 +88,23 @@ func avariaModlogMessage(author *discordgo.User, action ModlogAction, target *di
 	if logLink != "" {
 		p.Button("Logs", logLink)
 	}
-	if author != nil {
-		p.ID("Moderator", author.ID)
-	}
 	return p.Message()
 }
 
-// avariaUpdateAuthor is the reason command's author change for a new-style post.
+const unknownModerator = "*unknown*"
+
+// avariaUpdateAuthor is the reason command's moderator change for a new-style post:
+// it fills in the Moderator row.
 func avariaUpdateAuthor(author *discordgo.User, embed *discordgo.MessageEmbed) {
-	embed.Author = eventlog.AuthorFor(author)
-	if embed.Footer == nil || embed.Footer.Text == "" {
-		embed.Footer = &discordgo.MessageEmbedFooter{Text: fmt.Sprintf("Moderator ID: %d", author.ID)}
-	} else if !strings.Contains(embed.Footer.Text, "Moderator ID") {
-		embed.Footer.Text += fmt.Sprintf(" • Moderator ID: %d", author.ID)
+	const marker = "**Moderator:** "
+	i := strings.Index(embed.Description, marker)
+	if i < 0 {
+		return
 	}
+	start := i + len(marker)
+	end := strings.Index(embed.Description[start:], "\n-# \u200b\n")
+	if end < 0 {
+		end = len(embed.Description) - start
+	}
+	embed.Description = embed.Description[:start] + eventlog.UserRef(author) + embed.Description[start+end:]
 }

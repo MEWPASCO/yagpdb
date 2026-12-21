@@ -16,9 +16,9 @@ import (
 
 // Every log post has the same shape:
 //
-//	[avatar] who did it                         [action icon]
-//	Title (what happened)
+//	Title (what happened)                        [action icon]
 //	**Label:** value          one fact per line, the subject first
+//	**By:** who did it        second, unless a row already names them
 //	**Label:** old → new      changes
 //	**Content:**              longer text as a quote
 //	> text
@@ -46,6 +46,7 @@ type logEntry struct {
 	footer      []string
 	jump        string
 	jumpLabel   string
+	actorLabel  string
 	files       []*discordgo.File
 }
 
@@ -85,15 +86,42 @@ func (l *logEntry) id(label string, id int64) *logEntry {
 	return l
 }
 
+// rows puts who did it in as the second row (after the subject), unless a row already
+// mentions them (message author, "Moved by", someone changing their own nickname).
+func (l *logEntry) rows() []string {
+	if l.actor == nil {
+		return l.lines
+	}
+	mention := fmt.Sprintf("<@%d>", l.actor.ID)
+	for _, line := range l.lines {
+		if strings.Contains(line, mention) {
+			return l.lines
+		}
+	}
+	label := l.actorLabel
+	if label == "" {
+		label = "By"
+	}
+	row := rowStart(label) + userRef(l.actor)
+	if l.actor.Bot {
+		row = rowStart(label) + fmt.Sprintf("<@%d>", l.actor.ID) + sub("@"+l.actor.Username+" (bot)", l.actor.ID)
+	}
+	at := 1
+	if len(l.lines) == 0 {
+		at = 0
+	}
+	out := make([]string, 0, len(l.lines)+1)
+	out = append(out, l.lines[:at]...)
+	out = append(out, row)
+	return append(out, l.lines[at:]...)
+}
+
 func (l *logEntry) embed() *discordgo.MessageEmbed {
 	e := &discordgo.MessageEmbed{
 		Title:       l.title,
 		Color:       l.color,
-		Description: trunc(strings.Join(l.lines, rowGap), 4000),
+		Description: trunc(strings.Join(l.rows(), rowGap), 4000),
 		Timestamp:   time.Now().UTC().Format(time.RFC3339),
-	}
-	if l.actor != nil {
-		e.Author = &discordgo.MessageEmbedAuthor{Name: displayName(l.actor), IconURL: l.actor.AvatarURL("64")}
 	}
 	if len(l.footer) > 0 {
 		e.Footer = &discordgo.MessageEmbedFooter{Text: strings.Join(l.footer, " • ")}
