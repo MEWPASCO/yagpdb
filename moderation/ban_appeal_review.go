@@ -25,7 +25,6 @@ const (
 	banAppealUnbanCustomIDPrefix  = "moderation-appeal-unban-"
 	banAppealRejectCustomIDPrefix = "moderation-appeal-reject-"
 
-	banAppealColorPending  = 0xfaa61a
 	banAppealColorUnbanned = 0x43b581
 	banAppealColorRejected = 0xf04747
 
@@ -61,11 +60,7 @@ func postBanAppealForReview(ctx context.Context, config *Config, appeal *models.
 	var msg *discordgo.Message
 	var err error
 	if bot.ChannelInGuild(appeal.GuildID, channelID) {
-		msg, err = common.BotSession.ChannelMessageSendComplex(channelID, &discordgo.MessageSend{
-			Embeds:          []*discordgo.MessageEmbed{banAppealEmbed(appeal, user)},
-			Components:      banAppealReviewButtons(appeal.ID),
-			AllowedMentions: discordgo.AllowedMentions{},
-		})
+		msg, err = common.BotSession.ChannelMessageSendComplex(channelID, banAppealMessage(appeal, user))
 	} else {
 		err = errors.New("the review channel is not in this server")
 	}
@@ -84,32 +79,16 @@ func postBanAppealForReview(ctx context.Context, config *Config, appeal *models.
 	return err
 }
 
-func banAppealEmbed(appeal *models.ModerationBanAppeal, user *discordgo.User) *discordgo.MessageEmbed {
+func banAppealMessage(appeal *models.ModerationBanAppeal, user *discordgo.User) *discordgo.MessageSend {
 	moderator, banReason := splitBanReason(appeal.BanReason)
 	if banReason == "" {
 		banReason = "*No reason given*"
 	}
 
-	fields := []*discordgo.MessageEmbedField{
-		{Name: "User", Value: fmt.Sprintf("<@%d>", user.ID), Inline: true},
-		{Name: "User ID", Value: fmt.Sprintf("`%d`", user.ID), Inline: true},
-	}
-	if moderator != "" {
-		fields = append(fields, &discordgo.MessageEmbedField{Name: "Banned By", Value: markdownEscaper.Replace(moderator), Inline: true})
-	}
-	fields = append(fields, &discordgo.MessageEmbedField{Name: "Ban Reason", Value: common.CutStringShort(banReason, 1024)})
-
-	return &discordgo.MessageEmbed{
-		Title: "Ban Appeal",
-		Author: &discordgo.MessageEmbedAuthor{
-			Name:    user.String(),
-			IconURL: user.AvatarURL("256"),
-		},
-		Description: appeal.Appeal,
-		Color:       banAppealColorPending,
-		Fields:      fields,
-		Timestamp:   appeal.CreatedAt.Format(time.RFC3339),
-	}
+	// AVARIA: event log style, see modlog_avaria.go
+	send := avariaBanAppealMessage(appeal.GuildID, user, markdownEscaper.Replace(moderator), common.CutStringShort(banReason, 1024), appeal.Appeal)
+	send.Components = banAppealReviewButtons(appeal.ID)
+	return send
 }
 
 func banAppealReviewButtons(appealID int64) []discordgo.TopLevelComponent {
@@ -148,9 +127,11 @@ func parseBanAppealReviewCustomID(customID string) (unban bool, appealID int64, 
 // its buttons, so an appeal cannot be decided twice from it.
 func resolveBanAppealReview(channelID, messageID int64, embed *discordgo.MessageEmbed, status string, color int) {
 	embed.Color = color
-	embed.Footer = nil
-	embed.Fields = slices.DeleteFunc(embed.Fields, func(f *discordgo.MessageEmbedField) bool { return f.Name == "Status" })
-	embed.Fields = append(embed.Fields, &discordgo.MessageEmbedField{Name: "Status", Value: status})
+	if !avariaResolveBanAppeal(embed, status) { // AVARIA
+		embed.Footer = nil
+		embed.Fields = slices.DeleteFunc(embed.Fields, func(f *discordgo.MessageEmbedField) bool { return f.Name == "Status" })
+		embed.Fields = append(embed.Fields, &discordgo.MessageEmbedField{Name: "Status", Value: status})
+	}
 
 	_, err := common.BotSession.ChannelMessageEditComplex(&discordgo.MessageEdit{
 		ID:         messageID,

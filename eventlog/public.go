@@ -1,6 +1,11 @@
 package eventlog
 
-import "github.com/botlabs-gg/yagpdb/v2/lib/discordgo"
+import (
+	"slices"
+	"strings"
+
+	"github.com/botlabs-gg/yagpdb/v2/lib/discordgo"
+)
 
 // Post lets other plugins (the mod log) write posts in the event log style:
 // a one-liner on top (avatar, name, what happened), one row per fact, an icon in the corner.
@@ -62,3 +67,16 @@ func (p *Post) Message() *discordgo.MessageSend { return p.e.message() }
 
 // UserRef is a mention with "@name · ID" underneath, as in every row about a user.
 func UserRef(u *discordgo.User) string { return userRef(u) }
+
+// Quote adds a row with longer text as a quote.
+func (p *Post) Quote(label, text string) *Post { p.e.quote(label, text); return p }
+
+// SetRow puts a "**Label:** value" row at the end of a finished post's text, replacing a
+// row with that label if it is there already.
+func SetRow(desc, label, value string) string {
+	rows := strings.Split(desc, rowGap)
+	rows = slices.DeleteFunc(rows, func(row string) bool {
+		return !strings.Contains(row, "\n> ") && strings.Contains(row, "**"+label+":** ")
+	})
+	return strings.Join(append(rows, rowStart(label)+value), rowGap)
+}

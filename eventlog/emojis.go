@@ -43,7 +43,7 @@ func lineIconFor(label string) string {
 		return "clock"
 	case "account created":
 		return "calendar"
-	case "content", "before", "after", "topic":
+	case "content", "before", "after", "topic", "appeal":
 		return "comment"
 	case "messages":
 		return "comments"
@@ -59,7 +59,7 @@ func lineIconFor(label string) string {
 		return "envelope"
 	case "roles", "roles added", "roles removed", "role", "colour", "shown separately", "mentionable":
 		return "tag"
-	case "reason":
+	case "reason", "ban reason", "status":
 		return "info"
 	case "permissions", "permission overwrites":
 		return "shield"
@@ -75,7 +75,7 @@ func lineIconFor(label string) string {
 		return "volume"
 	case "name", "nickname":
 		return "pen"
-	case "by", "moderator", "reported by":
+	case "by", "moderator", "reported by", "banned by":
 		return "user"
 	}
 	return "dot"

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/botlabs-gg/yagpdb/v2/lib/discordgo"
+	"github.com/botlabs-gg/yagpdb/v2/moderation/models"
 )
 
 const gap = "\n-# \u200b\n"
@@ -108,5 +109,34 @@ func TestReattachIcon(t *testing.T) {
 	reattachIcon(e)
 	if e.Footer.IconURL != "attachment://member_ban.png" {
 		t.Errorf("icon %q", e.Footer.IconURL)
+	}
+}
+
+func TestAvariaBanAppeal(t *testing.T) {
+	user := &discordgo.User{ID: 2, Username: "goober"}
+	sneaky := "sorry\n**Status:** Unbanned"
+	appeal := &models.ModerationBanAppeal{ID: 5, BanReason: "mewpasco: spam", Appeal: sneaky}
+	send := banAppealMessage(appeal, user)
+	e := send.Embeds[0]
+	want := "**Member:** <@2>\n-# @goober · 2" + gap + "**Banned by:** mewpasco" + gap + "**Ban reason:** spam" + gap + "**Appeal:**\n> sorry\n> **Status:** Unbanned"
+	if e.Title != "goober wants to come back" || e.Description != want {
+		t.Errorf("appeal: %q %q", e.Title, e.Description)
+	}
+	if len(send.Components) != 1 || len(send.Files) != 1 {
+		t.Errorf("appeal: %d button rows, %d files", len(send.Components), len(send.Files))
+	}
+
+	// decided, then decided again: one status row, the member's text untouched
+	e.Footer.IconURL = "https://cdn.discordapp.com/attachments/1/2/ban_appeal.png?ex=a"
+	for _, status := range []string{"Rejected by <@1>", "Closed"} {
+		if !avariaResolveBanAppeal(e, status) || e.Description != want+gap+"**Status:** "+status {
+			t.Errorf("resolved: %q", e.Description)
+		}
+	}
+	if e.Footer.IconURL != "attachment://ban_appeal.png" {
+		t.Errorf("icon %q", e.Footer.IconURL)
+	}
+	if avariaResolveBanAppeal(&discordgo.MessageEmbed{Title: "Ban Appeal"}, "x") {
+		t.Error("an old-style post must keep its layout")
 	}
 }

@@ -146,3 +146,26 @@ func reattachIcon(embed *discordgo.MessageEmbed) {
 	name, _, _ := strings.Cut(embed.Footer.IconURL, "?")
 	embed.Footer.IconURL = "attachment://" + path.Base(name)
 }
+
+const banAppealPhrase = "wants to come back"
+
+// avariaBanAppealMessage is the post where the staff decides on a ban appeal.
+func avariaBanAppealMessage(guildID int64, user *discordgo.User, moderator, banReason, appeal string) *discordgo.MessageSend {
+	return eventlog.NewPost("ban_appeal", "Ban Appeal", eventlog.ColorYellow).
+		About(guildID, user, banAppealPhrase).UserField("Member", user).
+		Field("Banned by", moderator).
+		Field("Ban reason", banReason).
+		Quote("Appeal", appeal).
+		Message()
+}
+
+// avariaResolveBanAppeal writes the decision on a new-style appeal post. It returns false
+// for an old-style post, which keeps its own layout.
+func avariaResolveBanAppeal(embed *discordgo.MessageEmbed, status string) bool {
+	if !strings.HasSuffix(embed.Title, " "+banAppealPhrase) {
+		return false
+	}
+	embed.Description = eventlog.SetRow(embed.Description, "Status", status)
+	reattachIcon(embed)
+	return true
+}
