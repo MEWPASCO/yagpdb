@@ -1,7 +1,7 @@
 package moderation
 
-// AVARIA: mod log posts in the same style as the event log (who did it on top, a title,
-// one row per fact, an action icon in the corner). The reason row stays "**Reason:**" so
+// AVARIA: mod log posts in the same style as the event log (the member and what
+// happened on top, "By" the moderator, one row per fact, an action icon in the corner). The reason row stays "**Reason:**" so
 // the reason command can still change it later.
 
 import (
@@ -12,39 +12,39 @@ import (
 )
 
 type modlogStyle struct {
-	icon, title string
+	icon, title, phrase string
 	color       int
 }
 
 func styleFor(action ModlogAction) modlogStyle {
 	switch action.Emoji {
 	case MAMute.Emoji:
-		return modlogStyle{"member_mute", "Member Muted", eventlog.ColorRed}
+		return modlogStyle{"member_mute", "Member Muted", "got muted", eventlog.ColorRed}
 	case MAUnmute.Emoji:
-		return modlogStyle{"member_update", "Member Unmuted", eventlog.ColorGreen}
+		return modlogStyle{"member_update", "Member Unmuted", "got unmuted", eventlog.ColorGreen}
 	case MAKick.Emoji:
-		return modlogStyle{"member_kick", "Member Kicked", eventlog.ColorRed}
+		return modlogStyle{"member_kick", "Member Kicked", "got kicked", eventlog.ColorRed}
 	case MABanned.Emoji:
-		return modlogStyle{"member_ban", "Member Banned", eventlog.ColorRed}
+		return modlogStyle{"member_ban", "Member Banned", "got banned", eventlog.ColorRed}
 	case MAUnbanned.Emoji:
-		return modlogStyle{"member_unban", "Member Unbanned", eventlog.ColorGreen}
+		return modlogStyle{"member_unban", "Member Unbanned", "got unbanned", eventlog.ColorGreen}
 	case MAWarned.Emoji:
-		return modlogStyle{"member_warn", "Member Warned", eventlog.ColorYellow}
+		return modlogStyle{"member_warn", "Member Warned", "got warned", eventlog.ColorYellow}
 	case MADelwarn.Emoji:
-		return modlogStyle{"member_warn", "Warning Removed", eventlog.ColorGreen}
+		return modlogStyle{"member_warn", "Warning Removed", "had a warning removed", eventlog.ColorGreen}
 	case MAClearWarnings.Emoji:
-		return modlogStyle{"member_warn", "Warnings Cleared", eventlog.ColorGreen}
+		return modlogStyle{"member_warn", "Warnings Cleared", "had their warnings cleared", eventlog.ColorGreen}
 	case MATimeoutAdded.Emoji:
 		if action.Prefix == MATimeoutAdded.Prefix {
-			return modlogStyle{"member_timeout", "Member Timed Out", eventlog.ColorYellow}
+			return modlogStyle{"member_timeout", "Member Timed Out", "got timed out", eventlog.ColorYellow}
 		}
-		return modlogStyle{"member_timeout", "Timeout Removed", eventlog.ColorGreen}
+		return modlogStyle{"member_timeout", "Timeout Removed", "had their timeout removed", eventlog.ColorGreen}
 	case MAGiveRole.Emoji:
-		return modlogStyle{"member_roles", "Role Given", eventlog.ColorBlue}
+		return modlogStyle{"member_roles", "Role Given", "got a role", eventlog.ColorBlue}
 	case MARemoveRole.Emoji:
-		return modlogStyle{"member_roles", "Role Removed", eventlog.ColorBlue}
+		return modlogStyle{"member_roles", "Role Removed", "lost a role", eventlog.ColorBlue}
 	}
-	return modlogStyle{"member_update", strings.TrimSpace(action.Prefix), action.Color}
+	return modlogStyle{"member_update", strings.TrimSpace(action.Prefix), "", action.Color}
 }
 
 // roleFromPrefix gets the role name out of "Gave the role X to " / "Removed the role X from ".
@@ -69,11 +69,18 @@ func footerRow(footer string) (label, value string) {
 	return label, strings.TrimSpace(value)
 }
 
-func avariaModlogMessage(author *discordgo.User, action ModlogAction, target *discordgo.User, reason, logLink string) *discordgo.MessageSend {
+func avariaModlogMessage(guildID int64, author *discordgo.User, action ModlogAction, target *discordgo.User, reason, logLink string) *discordgo.MessageSend {
 	s := styleFor(action)
-	p := eventlog.NewPost(s.icon, s.title, s.color).By(author, "Moderator").UserField("Member", target)
+	if role := roleFromPrefix(action.Prefix); role != "" {
+		if action.Emoji == MAGiveRole.Emoji {
+			s.phrase = "got the " + role + " role"
+		} else {
+			s.phrase = "lost the " + role + " role"
+		}
+	}
+	p := eventlog.NewPost(s.icon, s.title, s.color).About(guildID, target, s.phrase).By(guildID, author, "By").UserField("Member", target)
 	if author == nil {
-		p.Field("Moderator", unknownModerator)
+		p.Field("By", unknownModerator)
 	}
 	if role := roleFromPrefix(action.Prefix); role != "" {
 		p.Field("Role", "`"+role+"`")
@@ -94,9 +101,9 @@ func avariaModlogMessage(author *discordgo.User, action ModlogAction, target *di
 const unknownModerator = "*unknown*"
 
 // avariaUpdateAuthor is the reason command's moderator change for a new-style post:
-// it fills in the Moderator row.
+// it fills in the By row.
 func avariaUpdateAuthor(author *discordgo.User, embed *discordgo.MessageEmbed) {
-	const marker = "**Moderator:** "
+	const marker = "**By:** "
 	i := strings.Index(embed.Description, marker)
 	if i < 0 {
 		return

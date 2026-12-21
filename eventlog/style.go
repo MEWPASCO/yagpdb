@@ -16,7 +16,7 @@ import (
 
 // Every log post has the same shape:
 //
-//	Title (what happened)                        [action icon]
+//	[avatar] nickname · what happened             [action icon]
 //	**Label:** value          one fact per line, the subject first
 //	**By:** who did it        second, unless a row already names them
 //	**Label:** old → new      changes
@@ -47,6 +47,10 @@ type logEntry struct {
 	jump        string
 	jumpLabel   string
 	actorLabel  string
+	actorName   string
+	subject     *discordgo.User // who the post is about, on top; the actor if not set
+	subjectName string
+	phrase      string // top line "<name> <phrase>" instead of "<name> · <title>"
 	files       []*discordgo.File
 }
 
@@ -54,9 +58,24 @@ func newLog(icon, title string, color int) *logEntry {
 	return &logEntry{icon: icon, title: title, color: color}
 }
 
-// by sets who did it; shown at the top with their avatar.
-func (l *logEntry) by(u *discordgo.User) *logEntry {
-	l.actor = u
+// by sets who did it: the one-liner on top (avatar, server nickname, what happened)
+// and a row with their mention and ID.
+func (l *logEntry) by(guildID int64, u *discordgo.User) *logEntry {
+	return l.byNamed(u, memberName(guildID, u))
+}
+
+// about sets who the post is about, when that is not who did it (a moved member):
+// they go on top instead.
+func (l *logEntry) about(guildID int64, u *discordgo.User) *logEntry {
+	if u != nil {
+		l.subject, l.subjectName = u, memberName(guildID, u)
+	}
+	return l
+}
+
+// byNamed is by with the name already known (a member who just left).
+func (l *logEntry) byNamed(u *discordgo.User, name string) *logEntry {
+	l.actor, l.actorName = u, name
 	return l
 }
 
@@ -118,10 +137,24 @@ func (l *logEntry) rows() []string {
 
 func (l *logEntry) embed() *discordgo.MessageEmbed {
 	e := &discordgo.MessageEmbed{
-		Title:       l.title,
 		Color:       l.color,
 		Description: trunc(strings.Join(l.rows(), rowGap), 4000),
 		Timestamp:   time.Now().UTC().Format(time.RFC3339),
+	}
+	top, topName := l.subject, l.subjectName
+	if top == nil {
+		top, topName = l.actor, l.actorName
+	}
+	if top != nil {
+		// one line on top: who and what, so it is clear at a glance
+		rest := " · " + l.title
+		if l.phrase != "" {
+			rest = " " + l.phrase
+		}
+		text := oneLiner(topName, top, rest)
+		e.Author = &discordgo.MessageEmbedAuthor{Name: text, IconURL: top.AvatarURL("64")}
+	} else {
+		e.Title = l.title
 	}
 	if len(l.footer) > 0 {
 		e.Footer = &discordgo.MessageEmbedFooter{Text: strings.Join(l.footer, " • ")}
@@ -280,4 +313,31 @@ func rowStart(label string) string {
 		return e + " **" + label + ":** "
 	}
 	return "**" + label + ":** "
+}
+
+// memberName is the name people see in the server: nickname, else display name, else username.
+func memberName(guildID int64, u *discordgo.User) string {
+	if u == nil {
+		return ""
+	}
+	if guildID != 0 && bot.State != nil {
+		if ms := bot.State.GetMember(guildID, u.ID); ms != nil && ms.Member != nil && ms.Member.Nick != "" {
+			return ms.Member.Nick
+		}
+	}
+	if u.Globalname != "" {
+		return u.Globalname
+	}
+	return u.Username
+}
+
+// oneLiner is the top line: the name, then rest (" · Message Edited" or " got banned").
+func oneLiner(name string, u *discordgo.User, rest string) string {
+	if name == "" {
+		name = u.Username
+	}
+	if u.Bot {
+		name += " (bot)"
+	}
+	return trunc(name+rest, 256)
 }

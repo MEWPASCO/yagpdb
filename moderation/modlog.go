@@ -67,7 +67,7 @@ func CreateModlogEmbed(config *Config, author *discordgo.User, action ModlogActi
 	if !emptyAuthor {
 		styleAuthor = author
 	}
-	send := avariaModlogMessage(styleAuthor, action, target, reason, logLink)
+	send := avariaModlogMessage(config.GuildID, styleAuthor, action, target, reason, logLink)
 	embed := send.Embeds[0]
 
 	m, err := common.BotSession.ChannelMessageSendComplex(channelID, send)
@@ -112,7 +112,7 @@ func updateEmbedReason(author *discordgo.User, reason string, embed *discordgo.M
 
 	embed.Description = withoutReason + " " + reason + logsLink
 
-	if author != nil && embed.Title != "" {
+	if author != nil && strings.Contains(embed.Description, "**By:** ") {
 		avariaUpdateAuthor(author, embed)
 	} else if author != nil {
 		embed.Author = &discordgo.MessageEmbedAuthor{

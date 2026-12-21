@@ -96,7 +96,7 @@ func handleMessageUpdate(evt *eventsystem.EventData) (retry bool, err error) {
 	author := *mu.Author
 
 	go func() {
-		l := newLog("message_edit", "Message Edited", colorYellow).by(&author)
+		l := newLog("message_edit", "Message Edited", colorYellow).by(mu.GuildID, &author)
 		l.field("Author", userRef(&author))
 		l.field("Channel", channelRef(gs, mu.ChannelID))
 		l.field("Sent", ts(bot.SnowflakeToTime(mu.ID)))
@@ -138,7 +138,7 @@ func handleMessageDelete(evt *eventsystem.EventData) (retry bool, err error) {
 			l.field("Content", notCached)
 		} else {
 			author := m.Author
-			l.by(&author)
+			l.by(md.GuildID, &author)
 			l.field("Author", userRef(&author))
 			l.field("Channel", channelRef(gs, md.ChannelID))
 			l.field("Sent", ts(m.ParsedCreatedAt))
@@ -296,7 +296,7 @@ func handleMemberAdd(evt *eventsystem.EventData) (retry bool, err error) {
 		return false, nil
 	}
 	u := ma.User
-	l := newLog("member_join", "Member Joined", colorGreen).by(u)
+	l := newLog("member_join", "Member Joined", colorGreen).by(ma.GuildID, u)
 	l.field("Member", userRef(u))
 	created := bot.SnowflakeToTime(u.ID)
 	age := ts(created)
@@ -330,13 +330,14 @@ func handleMemberRemove(evt *eventsystem.EventData) (retry bool, err error) {
 		joinedAt, _ = ms.Member.JoinedAt.Parse()
 	}
 	u := *mr.User
+	leftName := memberName(mr.GuildID, &u) // now, before the member is gone from the state
 	var memberCount int64
 	if gs := guild(mr.GuildID); gs != nil {
 		memberCount = gs.MemberCount - 1
 	}
 
 	go func() {
-		l := newLog("member_leave", "Member Left", colorRed).by(&u)
+		l := newLog("member_leave", "Member Left", colorRed).byNamed(&u, leftName)
 		l.field("Member", userRef(&u))
 		if !joinedAt.IsZero() {
 			l.field("Joined", ts(joinedAt))
@@ -423,7 +424,8 @@ func handleVoiceState(evt *eventsystem.EventData) (retry bool, err error) {
 				}
 				l.field("Via", hop.toRef)
 				l.field("Moved by", userIDRef(vs.GuildID, movedBy))
-				l.by(user)
+				l.about(vs.GuildID, user)
+				l.by(vs.GuildID, user)
 				l.send(conf.VoiceChannel)
 				return
 			}
@@ -457,11 +459,12 @@ func handleVoiceState(evt *eventsystem.EventData) (retry bool, err error) {
 			l = newLog("voice_switch", "Voice Switched", colorPurple)
 			l.field("Member", member).field("From", oldRef).field("To", newRef)
 		}
+		l.about(vs.GuildID, user) // the member on top, whoever moved them
 		if movedBy != 0 {
-			// top line is who did it, as everywhere else
-			l.by(lookupUser(vs.GuildID, movedBy))
+			// the "By" row is who moved them
+			l.by(vs.GuildID, lookupUser(vs.GuildID, movedBy))
 		} else {
-			l.by(user)
+			l.by(vs.GuildID, user)
 		}
 		l.send(conf.VoiceChannel)
 	}()
