@@ -111,6 +111,7 @@ func (p *Plugin) HandleTwitch(w http.ResponseWriter, r *http.Request) (web.Templ
 		}
 	}
 
+	templateData["VisibleURL"] = "/manage/" + discordgo.StrID(activeGuild.ID) + "/twitch" // AVARIA: like RSS and YouTube, so reloading after a delete does not delete again
 	templateData["TwitchSubs"] = subs
 	templateData["EnabledCount"] = enabledCount
 	templateData["MaxFeeds"] = GuildMaxFeeds

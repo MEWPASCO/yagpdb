@@ -52,7 +52,7 @@ If the merge clashes, the backup fails or the build fails, the running bot is le
 |---|---|---|
 | [`invitetracker/`](../invitetracker) | Invite Tracker bot | Works out which invite each new member used, posts it, `/invites` / `/inviteleaderboard` commands |
 | [`eventlog/`](../eventlog) | Elara logging | Message edit/delete logs (incl. saved copies of deleted images), channel, role, member, server and voice logs. One embed layout for all: a sentence as title, the member's avatar in the corner, the same footer everywhere (action icon, server name, time), small row icons (uploaded once as the bot's own app emojis), name + ID under every mention. Voice moves name who was moved and by whom; VC-generator hops are one post. Never posts bans/kicks/timeouts (the mod log has them) and, optionally, changes made by bots. Icons are drawn by `go run ./eventlog/genicons/main.go` |
-| [`dashlayout/`](../dashlayout) | - | Dashboard Layout page (Core): hide unused sidebar pages, "New!" badges and Quick Setup, or go back to the classic look (off = `frontend/static/css/avaria-theme.css`, Discord-like with the MinimalCord Reborn colours). Also a 2-line edit in `frontend/templates/cp_nav.html` to hide empty groups |
+| [`dashlayout/`](../dashlayout) | - | Dashboard Layout page (Core): hide unused sidebar pages, "New!" badges and Quick Setup, or go back to the classic look (off = `frontend/static/css/avaria-theme.css`, Discord-like with the MinimalCord Reborn colours and one size for every control; font in `frontend/static/fonts/`). Also a 2-line edit in `frontend/templates/cp_nav.html` to hide empty groups |
 
 Commands work as slash commands, by mentioning the bot, or with the server prefix (`?` live, `--` test bot). Official YAGPDB turned prefix commands off by default in Sept 2026; we turn them back on with `YAGPDB_ENABLE_PREFIX_COMMANDS=true` in the NAS `docker-compose.yaml`.
 
@@ -84,5 +84,6 @@ While it is parked, official updates still reach the live bot after the 2-day wa
   - `commands/yagcommmand.go`: one line in `PostCommandExecuted` that posts replies as short embeds (`commands/replies_avaria.go` for errors and wrong arguments, `moderation/replies_avaria.go` for the mod commands). `exec` in custom commands still gets the plain text. Marked `AVARIA`.
   - `moderation/ban_appeal_review.go`: ban appeals post in the event log style; the decision becomes a Status row. Marked `AVARIA`.
   - `twitch/bot.go`: one line that gives the custom announcement `{{.Avatar}}`, the streamer's profile picture (`twitch/avaria.go`). Marked `AVARIA`.
+  - `twitch/web.go`: one line that sets the page address, so reloading after deleting a feed does not delete it again and show an error. Marked `AVARIA`.
 - This readme lives in `.github/` so it never clashes with the official `README.md`.
 - If an official change ever does clash, the updater stops, keeps the old bot running and alerts. Then we fix the merge by hand on the PC and push.
