@@ -371,6 +371,8 @@ func (yc *YAGCommand) PostCommandExecuted(settings *CommandSettings, cmdData *dc
 		}
 	}
 
+	resp = styledReply(yc, cmdData, resp) // AVARIA: short embeds, see replies_avaria.go
+
 	// Send the response
 	var replies []*discordgo.Message
 	if resp == nil && cmdData.TriggerType == dcmd.TriggerTypeSlashCommands {

@@ -80,5 +80,7 @@ While it is parked, official updates still reach the live bot after the 2-day wa
   - `moderation/modlog.go`: mod log posts use the event log style (built in `moderation/modlog_avaria.go` with `eventlog.NewPost`); the `reason` command works on old and new posts. Marked `AVARIA`.
   - `moderation/commands.go`: the `report` command posts in the event log style (`avariaReportMessage` in `moderation/modlog_avaria.go`). Marked `AVARIA`.
   - `common/templates/context_funcs.go`: `sendDM` logs why a DM did not go out (closed DMs, rejected message) instead of dropping it silently. Marked `AVARIA`.
+  - `commands/yagcommmand.go`: one line in `PostCommandExecuted` that posts replies as short embeds (`commands/replies_avaria.go` for errors and wrong arguments, `moderation/replies_avaria.go` for the mod commands). `exec` in custom commands still gets the plain text. Marked `AVARIA`.
+  - `moderation/ban_appeal_review.go`: ban appeals post in the event log style; the decision becomes a Status row. Marked `AVARIA`.
 - This readme lives in `.github/` so it never clashes with the official `README.md`.
 - If an official change ever does clash, the updater stops, keeps the old bot running and alerts. Then we fix the merge by hand on the PC and push.
