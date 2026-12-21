@@ -55,7 +55,7 @@ func TestLayout(t *testing.T) {
 	if e.Description != want {
 		t.Errorf("description %q, want %q", e.Description, want)
 	}
-	if e.Title != "" || e.Author == nil || e.Author.Name != "mewpasco · Voice Switched" || e.Thumbnail.URL != "attachment://voice_switch.png" || e.Footer.Text != "User ID: 5" {
+	if e.Title != "mewpasco · Voice Switched" || e.Author != nil || !strings.Contains(e.Thumbnail.URL, "/avatars/") && !strings.Contains(e.Thumbnail.URL, "/embed/avatars/") || e.Footer.Text != "Voice Switched • User ID: 5" || e.Footer.IconURL != "attachment://voice_switch.png" {
 		t.Errorf("bad embed: %+v %+v %+v", e.Author, e.Thumbnail, e.Footer)
 	}
 	// someone else did it: a By row right after the subject
@@ -65,10 +65,10 @@ func TestLayout(t *testing.T) {
 	if got := m.embed().Description; got != wantM {
 		t.Errorf("by row: %q, want %q", got, wantM)
 	}
-	if a := m.embed().Author; a == nil || a.Name != "mewpasco · Member Moved" {
-		t.Errorf("the moved member should be on top: %+v", a)
+	if me := m.embed(); me.Title != "mewpasco · Member Moved" || !strings.Contains(me.Thumbnail.URL, "/5/") && !strings.Contains(me.Thumbnail.URL, "avatars") {
+		t.Errorf("the moved member should be on top: %+v %+v", me.Title, me.Thumbnail)
 	}
-	if e := newLog("message_delete", "Message Deleted", colorRed).embed(); e.Title != "Message Deleted" || e.Author != nil {
+	if e := newLog("message_delete", "Message Deleted", colorRed).embed(); e.Title != "Message Deleted" || e.Thumbnail != nil || e.Footer == nil || e.Footer.IconURL != "attachment://message_delete.png" {
 		t.Errorf("nobody known: title expected: %+v", e)
 	}
 	var q logEntry
