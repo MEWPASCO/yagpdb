@@ -78,5 +78,6 @@ While it is parked, official updates still reach the live bot after the 2-day wa
   - `moderation/punishments.go`: ban DMs leave out the appeal link (the dashboard address) when the Appeal Ban button is on, marked `AVARIA`.
   - `lib/discordgo/gateway.go`: the bot status only sends the custom-status line for `-type custom`, so "Watching …", "Competing in …" etc. show, marked `AVARIA`.
   - `moderation/modlog.go`: mod log posts use the event log style (built in `moderation/modlog_avaria.go` with `eventlog.NewPost`); the `reason` command works on old and new posts. Marked `AVARIA`.
+  - `common/templates/context_funcs.go`: `sendDM` logs why a DM did not go out (closed DMs, rejected message) instead of dropping it silently. Marked `AVARIA`.
 - This readme lives in `.github/` so it never clashes with the official `README.md`.
 - If an official change ever does clash, the updater stops, keeps the old bot running and alerts. Then we fix the merge by hand on the PC and push.
