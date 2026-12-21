@@ -83,11 +83,15 @@ func describeInput(v any) string {
 
 func (c *Context) tmplSendDM(s ...any) (string, error) {
 	if len(s) < 1 || c.IncreaseCheckCallCounter("send_dm", 1) || c.IncreaseCheckGenericAPICall() || c.MS == nil || c.ExecutedFrom == ExecutedFromLeave {
+		if c.MS == nil && c.GS != nil {
+			logger.WithField("guild", c.GS.ID).Info("sendDM: skipped, no member to send to") // AVARIA
+		}
 		return "", nil
 	}
 
 	msgSend, err := c.parseMessageInput(s[0])
 	if err != nil {
+		logger.WithError(err).Warn("sendDM: could not build the message") // AVARIA
 		return "", nil
 	}
 
@@ -120,11 +124,16 @@ func (c *Context) tmplSendDM(s ...any) (string, error) {
 		}
 	}
 
+	// AVARIA: log why a DM did not go out (closed DMs, a rejected embed, ...) instead of
+	// dropping it without a trace; the template still carries on as before
 	channel, err := common.BotSession.UserChannelCreate(c.MS.User.ID)
 	if err != nil {
+		logger.WithError(err).WithField("guild", c.GS.ID).WithField("user", c.MS.User.ID).Warn("sendDM: could not open the DM channel")
 		return "", nil
 	}
-	_, _ = common.BotSession.ChannelMessageSendComplex(channel.ID, msgSend)
+	if _, err := common.BotSession.ChannelMessageSendComplex(channel.ID, msgSend); err != nil {
+		logger.WithError(err).WithField("guild", c.GS.ID).WithField("user", c.MS.User.ID).Warn("sendDM: Discord refused the DM")
+	}
 	return "", nil
 }
 
