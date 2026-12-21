@@ -89,9 +89,14 @@ func TestAvariaReport(t *testing.T) {
 	target := &discordgo.User{ID: 2, Username: "goober"}
 	send := avariaReportMessage(0, reporter, target, "spam", "https://l", 7, []int64{8})
 	e := send.Embeds[0]
-	want := "**Member:** <@2>\n-# @goober · 2" + gap + "**By:** <@1>\n-# @mewpasco · 1" + gap + "**Channel:** <#7>\n-# 7" + gap + "**Reason:** spam"
+	want := "**Member:** <@2>\n-# @goober · 2" + gap + "**Reported by:** <@1>\n-# @mewpasco · 1" + gap + "**Channel:** <#7>\n-# 7" + gap + "**Reason:** spam"
 	if e.Title != "goober got reported" || e.Description != want {
 		t.Errorf("report: %q %q", e.Title, e.Description)
+	}
+	// another moderator changes the reason: the reporter stays
+	updateEmbedReason(&discordgo.User{ID: 3, Username: "other"}, "scam", e)
+	if e.Description != strings.Replace(want, "spam", "scam", 1) || e.Author != nil {
+		t.Errorf("report after reason edit: %q %+v", e.Description, e.Author)
 	}
 	if send.Content != "<@&8> " || len(send.Files) != 1 || len(send.Components) != 1 {
 		t.Errorf("report: content %q, %d files, %d rows", send.Content, len(send.Files), len(send.Components))
