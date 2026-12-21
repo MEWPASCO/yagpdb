@@ -86,7 +86,6 @@ func avariaModlogMessage(author *discordgo.User, action ModlogAction, target *di
 	if logLink != "" {
 		p.Button("Logs", logLink)
 	}
-	p.ID("Member", target.ID)
 	if author != nil {
 		p.ID("Moderator", author.ID)
 	}
@@ -96,7 +95,9 @@ func avariaModlogMessage(author *discordgo.User, action ModlogAction, target *di
 // avariaUpdateAuthor is the reason command's author change for a new-style post.
 func avariaUpdateAuthor(author *discordgo.User, embed *discordgo.MessageEmbed) {
 	embed.Author = eventlog.AuthorFor(author)
-	if embed.Footer != nil && !strings.Contains(embed.Footer.Text, "Moderator ID") {
+	if embed.Footer == nil || embed.Footer.Text == "" {
+		embed.Footer = &discordgo.MessageEmbedFooter{Text: fmt.Sprintf("Moderator ID: %d", author.ID)}
+	} else if !strings.Contains(embed.Footer.Text, "Moderator ID") {
 		embed.Footer.Text += fmt.Sprintf(" • Moderator ID: %d", author.ID)
 	}
 }

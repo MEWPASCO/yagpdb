@@ -42,7 +42,7 @@ func TestAvariaModlog(t *testing.T) {
 		if !strings.HasSuffix(e.Description, "**Reason:** goofy goober") {
 			t.Errorf("%s: reason is not the last row: %q", c.title, e.Description)
 		}
-		if e.Author == nil || e.Author.Name != "mewpasco" || !strings.Contains(e.Footer.Text, "Moderator ID: 1") {
+		if e.Author == nil || e.Author.Name != "mewpasco" || e.Footer == nil || e.Footer.Text != "Moderator ID: 1" {
 			t.Errorf("%s: author/footer wrong: %+v %+v", c.title, e.Author, e.Footer)
 		}
 		if len(send.Files) != 1 || len(send.Components) != 1 {
@@ -61,7 +61,7 @@ func TestAvariaModlog(t *testing.T) {
 	if !strings.HasSuffix(e.Description, "**Reason:** raiding") || strings.Count(e.Description, "Reason") != 1 {
 		t.Errorf("reason edit: %q", e.Description)
 	}
-	if e.Author == nil || e.Author.Name != "mewpasco" || !strings.Contains(e.Footer.Text, "Moderator ID: 1") {
+	if e.Author == nil || e.Author.Name != "mewpasco" || e.Footer == nil || e.Footer.Text != "Moderator ID: 1" {
 		t.Errorf("reason edit author/footer: %+v %+v", e.Author, e.Footer)
 	}
 
