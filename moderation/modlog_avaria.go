@@ -13,7 +13,7 @@ import (
 
 type modlogStyle struct {
 	icon, title, phrase string
-	color       int
+	color               int
 }
 
 func styleFor(action ModlogAction) modlogStyle {
