@@ -205,6 +205,30 @@ html.dark body {
 	ul.nav-main > li > a.nav-link { padding-top: 10px; padding-bottom: 10px; }
 	ul.nav-main li .nav-children li a.nav-link { padding-top: 7px; padding-bottom: 7px; }
 
+	/* the old theme leaves 40px between some rows and 15px in tabs */
+	.content-body > .row + .row { padding-top: var(--av-gap); }
+	.content-body .row:has(> [class*="col"] > .card, > [class*="col"] > form > .card) + .row { padding-top: 0; margin-top: 0 !important; }
+	.content-body > h2 { font-size: 18px; line-height: 28px; margin: 24px 0 12px; }
+	.content-body > .page-header + h2 { margin-top: 0; }
+	.content-body > .container-fluid { padding-left: 0; padding-right: 0; }
+	.tab-content { padding: 20px; }
+	/* a switch next to fields sits beside the field, not beside its title */
+	.form-row > .form-group.d-flex { padding: 0 5px; }
+	.form-row:has(> .form-group > :is(.input-group, .form-control)) > .form-group.d-flex { height: calc(26px + var(--av-ctl)); padding-top: 26px; }
+	.form-row > .form-group.d-flex > :is(.tgl-btn, .tgl-desc, span) { margin-bottom: 0 !important; }
+
+	/* what was still in the old colours */
+	.btn-outline-primary { border-color: var(--av-button); color: var(--av-link); }
+	.btn-outline-primary:is(:hover, :focus, :active, .active):not(:disabled) { background: var(--av-button) !important; border-color: var(--av-button) !important; color: #fff !important; }
+	.btn-info { background: var(--av-hover); border-color: var(--av-line); color: hsl(218, 10%, 88%); }
+	.btn-info:is(:hover, :focus, :active, .active) { background: var(--av-line) !important; border-color: var(--av-line) !important; color: #fff; }
+	.border-info { border-color: var(--av-line) !important; }
+	.accordion .card { border-color: var(--av-line) !important; }
+	.accordion .card .card-header { background: var(--av-float) !important; border-radius: var(--av-radius); }
+	.accordion .card .card-header .card-title a { background: transparent !important; border: 0; color: #fff !important; }
+	.accordion .card .card-header:hover { background: var(--av-hover) !important; }
+	.input-group-text.input-group-text { padding-top: 0; padding-bottom: 0; }
+
 	/* ==== nothing jumps while a page loads ==== */
 	/* the first load stays covered until the scripts have opened the menu and built the pickers */
 	&:not(:has(#menu .nav-active)) #loading-overlay { opacity: 1; }
@@ -235,5 +259,6 @@ html.dark body {
 		--av-gap: 12px;
 		.card-header { padding: 12px; }
 		.card-body { padding: 12px !important; }
+		.tab-content { padding: 12px; }
 	}
 }
