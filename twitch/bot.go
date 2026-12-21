@@ -127,6 +127,7 @@ func (p *Plugin) handleCustomAnnouncement(notif *CustomTwitchAnnouncement) {
 	ctx.Data["Stream"] = stream
 	ctx.Data["IsLive"] = isLive
 	ctx.Data["VODUrl"] = vodUrl
+	ctx.Data["Avatar"] = p.profileImageURL(sub.TwitchUserID) // AVARIA
 	if isLive {
 		ctx.Data["Status"] = "live"
 	} else {
