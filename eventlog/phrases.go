@@ -17,13 +17,9 @@ var titlePhrases = map[string]titlePhrase{
 	// members
 	"Member Joined":        {"joined the server", "joined the server"},
 	"Member Left":          {"left the server", "left the server"},
-	"Member Kicked":        {"kicked a member", "got kicked"},
 	"Members Pruned":       {"pruned inactive members", ""},
-	"Member Banned":        {"banned a member", "got banned"},
-	"Member Unbanned":      {"unbanned a member", "got unbanned"},
 	"Member Updated":       {"updated a member", "had their profile updated"},
 	"Member Roles Updated": {"changed a member's roles", "had their roles changed"},
-	"Member Timed Out":     {"timed out a member", "got timed out"},
 	"Bot Added":            {"added a bot", "was added to the server"},
 
 	// voice

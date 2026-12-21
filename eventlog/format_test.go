@@ -141,8 +141,8 @@ func TestTitlePhrases(t *testing.T) {
 	}{
 		{newLog("message_delete", "Message Deleted", colorRed).by(0, boss), "boss's message was deleted"},
 		{newLog("channel_create", "Channel Created", colorGreen).by(0, boss), "boss created a channel"},
-		{newLog("member_ban", "Member Banned", colorRed).by(0, boss), "boss banned a member"},
-		{newLog("member_ban", "Member Banned", colorRed).by(0, boss).about(0, &discordgo.User{ID: 5, Username: "x"}), "x got banned"},
+		{newLog("member_roles", "Member Roles Updated", colorYellow).by(0, boss), "boss changed a member's roles"},
+		{newLog("member_roles", "Member Roles Updated", colorYellow).by(0, boss).about(0, &discordgo.User{ID: 5, Username: "x"}), "x had their roles changed"},
 		{newLog("server_update", "Something New", colorYellow).by(0, boss), "boss · Something New"},
 	}
 	for _, c := range cases {

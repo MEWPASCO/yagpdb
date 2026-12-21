@@ -44,9 +44,6 @@ type Config struct {
 	IgnoredChannels []int64 `json:"ignored_channels" schema:"ignored_channels"`
 	IgnoreBots      bool    `json:"ignore_bots" schema:"ignore_bots"`
 
-	// Bans, unbans, kicks and timeouts are already posted by the moderation plugin's mod log,
-	// so they are left out unless this is on.
-	LogModActions bool `json:"log_mod_actions" schema:"log_mod_actions"`
 	// Skip server changes made by bots (e.g. temporary voice channels from a VC generator bot).
 	IgnoreBotActions bool `json:"ignore_bot_actions" schema:"ignore_bot_actions"`
 }

@@ -48,10 +48,7 @@ var auditActions = map[discordgo.AuditLogAction]actionInfo{
 	discordgo.AuditLogActionChannelOverwriteCreate: {"channel_perms", "Channel Permissions Added", colorYellow, kindChannel, verbUpdate},
 	discordgo.AuditLogActionChannelOverwriteUpdate: {"channel_perms", "Channel Permissions Updated", colorYellow, kindChannel, verbUpdate},
 	discordgo.AuditLogActionChannelOverwriteDelete: {"channel_perms", "Channel Permissions Removed", colorYellow, kindChannel, verbUpdate},
-	discordgo.AuditLogActionMemberKick:             {"member_kick", "Member Kicked", colorRed, kindMember, verbUpdate},
 	discordgo.AuditLogActionMemberPrune:            {"member_prune", "Members Pruned", colorRed, kindMember, verbUpdate},
-	discordgo.AuditLogActionMemberBanAdd:           {"member_ban", "Member Banned", colorRed, kindMember, verbUpdate},
-	discordgo.AuditLogActionMemberBanRemove:        {"member_unban", "Member Unbanned", colorGreen, kindMember, verbUpdate},
 	discordgo.AuditLogActionMemberUpdate:           {"member_update", "Member Updated", colorYellow, kindMember, verbUpdate},
 	discordgo.AuditLogActionMemberRoleUpdate:       {"member_roles", "Member Roles Updated", colorYellow, kindMember, verbUpdate},
 	discordgo.AuditLogActionMemberMove:             {"voice_move", "Members Moved", colorPurple, kindVoice, verbUpdate},
@@ -115,20 +112,11 @@ func handleAuditLogEntry(evt *eventsystem.EventData) (retry bool, err error) {
 	}
 
 	changes := entry.Changes
-	if !conf.LogModActions {
-		// the mod log already posts these
-		switch action {
-		case discordgo.AuditLogActionMemberKick, discordgo.AuditLogActionMemberBanAdd, discordgo.AuditLogActionMemberBanRemove:
+	if action == discordgo.AuditLogActionMemberUpdate {
+		// timeouts are in the mod log, like bans, unbans and kicks (not in auditActions)
+		if changes = withoutKey(changes, "communication_disabled_until"); len(changes) == 0 {
 			return false, nil
-		case discordgo.AuditLogActionMemberUpdate:
-			changes = withoutKey(changes, "communication_disabled_until")
-			if len(changes) == 0 {
-				return false, nil
-			}
 		}
-	}
-	if action == discordgo.AuditLogActionMemberUpdate && onlyKey(changes, "communication_disabled_until") {
-		info.icon, info.title = "member_timeout", "Member Timed Out"
 	}
 
 	target := conf.ServerChannel
@@ -254,15 +242,6 @@ func withoutKey(changes []*discordgo.AuditLogChange, key string) []*discordgo.Au
 		out = append(out, c)
 	}
 	return out
-}
-
-func onlyKey(changes []*discordgo.AuditLogChange, key string) bool {
-	for _, c := range changes {
-		if c != nil && c.Key != nil && string(*c.Key) != key {
-			return false
-		}
-	}
-	return len(changes) > 0
 }
 
 var channelTypes = map[float64]string{0: "Text", 2: "Voice", 4: "Category", 5: "Announcement", 10: "Thread", 11: "Thread", 12: "Private thread", 13: "Stage", 15: "Forum", 16: "Media"}

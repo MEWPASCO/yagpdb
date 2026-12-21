@@ -111,6 +111,7 @@ func updateEmbedReason(author *discordgo.User, reason string, embed *discordgo.M
 	}
 
 	embed.Description = withoutReason + " " + reason + logsLink
+	reattachIcon(embed) // AVARIA
 
 	if author != nil && strings.Contains(embed.Description, "**By:** ") {
 		avariaUpdateAuthor(author, embed)
