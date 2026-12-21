@@ -33,8 +33,8 @@ func TestAvariaModlog(t *testing.T) {
 	for _, c := range cases {
 		send := avariaModlogMessage(0, mod, c.action, target, "goofy goober", "https://example.com/logs")
 		e := send.Embeds[0]
-		if e.Title != "" || e.Author == nil || e.Author.Name != c.top || e.Author.IconURL == "" {
-			t.Errorf("one-liner: title %q author %+v, want %q", e.Title, e.Author, c.top)
+		if e.Title != c.top || e.Author != nil || e.Thumbnail == nil || !strings.Contains(e.Thumbnail.URL, "avatars") {
+			t.Errorf("title %q author %+v thumb %+v, want %q", e.Title, e.Author, e.Thumbnail, c.top)
 		}
 		if !strings.HasPrefix(e.Description, "**Member:** <@2>") {
 			t.Errorf("%s: member is not the first row: %q", c.top, e.Description)
@@ -47,8 +47,8 @@ func TestAvariaModlog(t *testing.T) {
 		if !strings.HasSuffix(e.Description, "**Reason:** goofy goober") {
 			t.Errorf("%s: reason is not the last row: %q", c.top, e.Description)
 		}
-		if e.Footer != nil {
-			t.Errorf("%s: no footer expected: %+v", c.top, e.Footer)
+		if e.Footer == nil || !strings.HasPrefix(e.Footer.IconURL, "attachment://member_") {
+			t.Errorf("%s: footer with the action icon expected: %+v", c.top, e.Footer)
 		}
 		if len(send.Files) != 1 || len(send.Components) != 1 {
 			t.Errorf("%s: want icon file and Logs button, got %d files, %d rows", c.top, len(send.Files), len(send.Components))
@@ -61,8 +61,8 @@ func TestAvariaModlog(t *testing.T) {
 	if !strings.Contains(e.Description, "**By:** "+unknownModerator) || len(send.Components) != 0 {
 		t.Fatalf("unknown moderator row expected: %q", e.Description)
 	}
-	if e.Author == nil || e.Author.Name != "Goober got banned" {
-		t.Fatalf("unknown moderator: one-liner expected, got %+v", e.Author)
+	if e.Title != "Goober got banned" {
+		t.Fatalf("unknown moderator: title expected, got %q", e.Title)
 	}
 	updateEmbedReason(nil, "placeholder", e)
 	updateEmbedReason(mod, "raiding", e)
@@ -72,8 +72,8 @@ func TestAvariaModlog(t *testing.T) {
 	if !strings.Contains(e.Description, "**By:** <@1>\n-# @mewpasco · 1"+gap) || strings.Contains(e.Description, unknownModerator) {
 		t.Errorf("reason edit moderator: %q", e.Description)
 	}
-	if e.Author == nil || e.Author.Name != "Goober got banned" {
-		t.Errorf("reason edit changed the one-liner: %+v", e.Author)
+	if e.Title != "Goober got banned" {
+		t.Errorf("reason edit changed the title: %q", e.Title)
 	}
 
 	// an old-style post still works

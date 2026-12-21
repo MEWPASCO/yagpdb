@@ -16,14 +16,14 @@ import (
 
 // Every log post has the same shape:
 //
-//	[avatar] nickname · what happened             [action icon]
+//	nickname · what happened (big title)         [their avatar]
 //	**Label:** value          one fact per line, the subject first
 //	**By:** who did it        second, unless a row already names them
 //	**Label:** old → new      changes
 //	**Content:**              longer text as a quote
 //	> text
 //	**Reason:** ...           always last
-//	footer: IDs · time
+//	footer: [action icon] action · IDs · time
 //
 // Generate the icons with: go run ./eventlog/genicons/main.go
 
@@ -145,22 +145,27 @@ func (l *logEntry) embed() *discordgo.MessageEmbed {
 	if top == nil {
 		top, topName = l.actor, l.actorName
 	}
+	footer := l.footer
+	e.Title = l.title
 	if top != nil {
-		// one line on top: who and what, so it is clear at a glance
+		// the big title says who and what, their avatar sits in the corner;
+		// the plain action name moves to the footer, next to its icon
 		rest := " · " + l.title
 		if l.phrase != "" {
 			rest = " " + l.phrase
 		}
-		text := oneLiner(topName, top, rest)
-		e.Author = &discordgo.MessageEmbedAuthor{Name: text, IconURL: top.AvatarURL("64")}
-	} else {
-		e.Title = l.title
+		e.Title = oneLiner(topName, top, rest)
+		e.Thumbnail = &discordgo.MessageEmbedThumbnail{URL: top.AvatarURL("128")}
+		footer = append([]string{l.title}, footer...)
 	}
-	if len(l.footer) > 0 {
-		e.Footer = &discordgo.MessageEmbedFooter{Text: strings.Join(l.footer, " • ")}
+	if l.icon != "" && len(footer) == 0 {
+		footer = []string{l.title}
 	}
-	if l.icon != "" {
-		e.Thumbnail = &discordgo.MessageEmbedThumbnail{URL: "attachment://" + l.icon + ".png"}
+	if len(footer) > 0 {
+		e.Footer = &discordgo.MessageEmbedFooter{Text: strings.Join(footer, " • ")}
+		if l.icon != "" {
+			e.Footer.IconURL = "attachment://" + l.icon + ".png"
+		}
 	}
 	return e
 }
