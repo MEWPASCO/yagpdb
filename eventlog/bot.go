@@ -99,14 +99,13 @@ func handleMessageUpdate(evt *eventsystem.EventData) (retry bool, err error) {
 		l := newLog("message_edit", "Message Edited", colorYellow).by(mu.GuildID, &author)
 		l.field("Author", userRef(&author))
 		l.field("Channel", channelRef(gs, mu.ChannelID))
-		l.field("Sent", ts(bot.SnowflakeToTime(mu.ID)))
+		l.field("Sent", ts(bot.SnowflakeToTime(mu.ID))+sub("Message ID", mu.ID))
 		if old != nil {
 			l.quote("Before", old.Content)
 		} else {
 			l.field("Before", notCached)
 		}
 		l.quote("After", mu.Content)
-		l.id("Message", mu.ID)
 		l.jump = jumpLink(mu.GuildID, mu.ChannelID, mu.ID)
 		l.send(conf.MessageChannel)
 	}()
@@ -133,15 +132,18 @@ func handleMessageDelete(evt *eventsystem.EventData) (retry bool, err error) {
 
 	go func() {
 		l := newLog("message_delete", "Message Deleted", colorRed)
+		l.guildID = md.GuildID
+		sent := sub("Message ID", md.ID)
 		if m == nil {
 			l.field("Channel", channelRef(gs, md.ChannelID))
+			l.field("Sent", ts(bot.SnowflakeToTime(md.ID))+sent)
 			l.field("Content", notCached)
 		} else {
 			author := m.Author
 			l.by(md.GuildID, &author)
 			l.field("Author", userRef(&author))
 			l.field("Channel", channelRef(gs, md.ChannelID))
-			l.field("Sent", ts(m.ParsedCreatedAt))
+			l.field("Sent", ts(m.ParsedCreatedAt)+sent)
 			l.quote("Content", m.Content)
 			if len(m.Attachments) > 0 {
 				var names []string
@@ -154,7 +156,6 @@ func handleMessageDelete(evt *eventsystem.EventData) (retry bool, err error) {
 				l.field("Saved copy", "[open saved images]("+link+")")
 			}
 		}
-		l.id("Message", md.ID)
 		l.send(conf.MessageChannel)
 	}()
 	return false, nil
@@ -184,6 +185,7 @@ func handleBulkDelete(evt *eventsystem.EventData) (retry bool, err error) {
 			}
 		}
 		l := newLog("message_bulk", "Messages Bulk Deleted", colorRed)
+		l.guildID = bd.GuildID
 		l.field("Channel", channelRef(gs, bd.ChannelID))
 		l.field("Messages", fmt.Sprintf("%d (%d cached, see the file)", len(bd.Messages), len(cached)))
 		if buf.Len() > 0 {

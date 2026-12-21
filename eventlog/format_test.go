@@ -49,13 +49,12 @@ func TestLayout(t *testing.T) {
 	u := &discordgo.User{ID: 5, Username: "mewpasco"}
 	l := newLog("voice_switch", "Voice Switched", colorPurple).by(0, u)
 	l.field("Member", userRef(u)).field("From", "<#1>").field("To", "<#2>").field("Empty", "")
-	l.id("User", 5)
 	e := l.embed()
 	want := "**Member:** <@5>\n-# @mewpasco · 5" + rowGap + "**From:** <#1>" + rowGap + "**To:** <#2>"
 	if e.Description != want {
 		t.Errorf("description %q, want %q", e.Description, want)
 	}
-	if e.Title != "mewpasco switched voice channels" || e.Author != nil || !strings.Contains(e.Thumbnail.URL, "/avatars/") && !strings.Contains(e.Thumbnail.URL, "/embed/avatars/") || e.Footer.Text != "Voice Switched • User ID: 5" || e.Footer.IconURL != "attachment://voice_switch.png" {
+	if e.Title != "mewpasco switched voice channels" || e.Author != nil || !strings.Contains(e.Thumbnail.URL, "/avatars/") && !strings.Contains(e.Thumbnail.URL, "/embed/avatars/") || e.Footer.Text != "Voice Switched" || e.Footer.IconURL != "attachment://voice_switch.png" {
 		t.Errorf("bad embed: %+v %+v %+v", e.Author, e.Thumbnail, e.Footer)
 	}
 	// someone else did it: a By row right after the subject
