@@ -836,10 +836,14 @@ func newUpdateStatusData(activityType ActivityType, statusType Status, statusTex
 
 	if statusText != "" {
 		usd.Activity = &Activity{
-			Name:  statusText,
-			State: statusText,
-			Type:  activityType,
-			URL:   streamingUrl,
+			Name: statusText,
+			Type: activityType,
+			URL:  streamingUrl,
+		}
+		// AVARIA: Discord shows State instead of "Watching <name>" etc. when it is set,
+		// so only a custom status gets it
+		if activityType == ActivityTypeCustom {
+			usd.Activity.State = statusText
 		}
 	}
 	return usd
