@@ -115,7 +115,7 @@ func updateEmbedReason(author *discordgo.User, reason string, embed *discordgo.M
 
 	if author != nil && strings.Contains(embed.Description, "**By:** ") {
 		avariaUpdateAuthor(author, embed)
-	} else if author != nil {
+	} else if author != nil && embed.Title == "" { // AVARIA: old posts have no title; a report keeps its reporter
 		embed.Author = &discordgo.MessageEmbedAuthor{
 			Name:    fmt.Sprintf("%s (ID %d)", author.String(), author.ID),
 			IconURL: discordgo.EndpointUserAvatar(author.ID, author.Avatar),

@@ -75,7 +75,7 @@ func lineIconFor(label string) string {
 		return "volume"
 	case "name", "nickname":
 		return "pen"
-	case "by", "moderator":
+	case "by", "moderator", "reported by":
 		return "user"
 	}
 	return "dot"

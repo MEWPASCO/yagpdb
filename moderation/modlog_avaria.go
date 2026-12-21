@@ -122,7 +122,7 @@ func avariaUpdateAuthor(author *discordgo.User, embed *discordgo.MessageEmbed) {
 // dashboard are pinged, above the post.
 func avariaReportMessage(guildID int64, reporter, target *discordgo.User, reason, logLink string, channelID int64, pingRoles []int64) *discordgo.MessageSend {
 	p := eventlog.NewPost("member_report", "Member Reported", eventlog.ColorPurple).
-		About(guildID, target, "got reported").By(guildID, reporter, "By").UserField("Member", target).
+		About(guildID, target, "got reported").By(guildID, reporter, "Reported by").UserField("Member", target).
 		Field("Channel", fmt.Sprintf("<#%d>\n-# %d", channelID, channelID)).
 		Field("Reason", reason)
 	if logLink != "" {
