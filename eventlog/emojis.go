@@ -39,7 +39,7 @@ func lineIconFor(label string) string {
 		return "users"
 	case "channel":
 		return "hashtag"
-	case "sent", "joined", "timed out until", "timeout", "expires after", "slowmode":
+	case "sent", "joined", "timed out until", "timeout", "expires after", "duration", "slowmode":
 		return "clock"
 	case "account created":
 		return "calendar"

@@ -45,6 +45,7 @@ type logEntry struct {
 	lines       []string
 	footer      []string
 	jump        string
+	jumpLabel   string
 	files       []*discordgo.File
 }
 
@@ -107,6 +108,13 @@ func (l *logEntry) send(channelID int64) {
 	if channelID == 0 {
 		return
 	}
+	if _, err := common.BotSession.ChannelMessageSendComplex(channelID, l.message()); err != nil {
+		logger.WithError(err).WithField("channel", channelID).Warn("eventlog: failed sending log embed")
+	}
+}
+
+// message builds the post: the embed, its corner icon as an attached file and the link button.
+func (l *logEntry) message() *discordgo.MessageSend {
 	files := l.files
 	if l.icon != "" {
 		if data, err := iconFS.ReadFile("assets/icons/" + l.icon + ".png"); err == nil {
@@ -122,13 +130,15 @@ func (l *logEntry) send(channelID int64) {
 		AllowedMentions: discordgo.AllowedMentions{Parse: []discordgo.AllowedMentionType{}},
 	}
 	if l.jump != "" {
+		label := l.jumpLabel
+		if label == "" {
+			label = "Jump To Message"
+		}
 		send.Components = []discordgo.TopLevelComponent{discordgo.ActionsRow{Components: []discordgo.InteractiveComponent{
-			discordgo.Button{Label: "Jump To Message", Style: discordgo.LinkButton, URL: l.jump},
+			discordgo.Button{Label: label, Style: discordgo.LinkButton, URL: l.jump},
 		}}}
 	}
-	if _, err := common.BotSession.ChannelMessageSendComplex(channelID, send); err != nil {
-		logger.WithError(err).WithField("channel", channelID).Warn("eventlog: failed sending log embed")
-	}
+	return send
 }
 
 // ---- formatting ----
