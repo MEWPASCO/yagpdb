@@ -41,13 +41,10 @@ var Command = &commands.YAGCommand{
 
 		embed := &discordgo.MessageEmbed{
 			Description: wyrDescription,
-			Author: &discordgo.MessageEmbedAuthor{
-				Name: "Would you rather...",
-			},
+			Title:       "Would you rather...",
 			Footer: &discordgo.MessageEmbedFooter{
 				Text: fmt.Sprintf("Requested by: %s", data.Author.String()),
 			},
-			Color: rand.Intn(16777215),
 		}
 
 		msg, err := common.BotSession.ChannelMessageSendEmbed(data.ChannelID, embed)

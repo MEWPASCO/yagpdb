@@ -350,7 +350,6 @@ func UpdateEventEmbed(m *models.RSVPSession) error {
 		},
 		Title:     fmt.Sprintf("#%d: %s", m.LocalID, m.Title),
 		Timestamp: m.StartsAt.Format(time.RFC3339),
-		Color:     0x518eef,
 		Footer: &discordgo.MessageEmbedFooter{
 			Text: "Event starts ",
 		},

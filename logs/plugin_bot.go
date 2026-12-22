@@ -297,7 +297,7 @@ var cmdWhois = &commands.YAGCommand{
 				})
 			}
 		}
-		return embed, nil
+		return whoisEmbed(parsed.GuildData.GS, member, embed), nil // AVARIA: our layout, see whois_avaria.go
 	},
 }
 
