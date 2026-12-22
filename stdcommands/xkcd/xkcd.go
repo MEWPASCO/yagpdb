@@ -81,7 +81,6 @@ var Command = &commands.YAGCommand{
 
 		message := &discordgo.MessageSend{
 			Components: []discordgo.TopLevelComponent{discordgo.Container{
-				AccentColor: int(rand.Int63n(16777215)),
 				Components: []discordgo.TopLevelComponent{
 					discordgo.TextDisplay{Content: fmt.Sprintf("## \\#%d: %s", xkcd.Num, xkcd.Title)},
 					discordgo.MediaGallery{Items: []discordgo.MediaGalleryItem{

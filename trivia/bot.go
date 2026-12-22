@@ -292,7 +292,7 @@ func (t *triviaSession) buildButtons() []discordgo.InteractiveComponent {
 func (t *triviaSession) buildEmbed() *discordgo.MessageEmbed {
 	embed := &discordgo.MessageEmbed{}
 	embed.Title = fmt.Sprintf("%s difficulty trivia on %s", strings.Title(t.Question.Difficulty), t.Question.Category)
-	embed.Description += fmt.Sprintf("\n## %s \n\n\n", t.Question.Question)
+	embed.Description += fmt.Sprintf("## %s", t.Question.Question)
 
 	embed.Footer = &discordgo.MessageEmbedFooter{
 		Text:    "Powered by OpenTDB | Use /trivia leaderboard to see all scores",
@@ -301,9 +301,9 @@ func (t *triviaSession) buildEmbed() *discordgo.MessageEmbed {
 
 	for i, v := range t.Question.Options {
 		if t.ended && v != t.Question.Answer {
-			embed.Description += fmt.Sprintf("~~\n%s %s\n\n~~", t.optionEmojis[i], v)
+			embed.Description += fmt.Sprintf("\n%s\u2002~~%s~~", t.optionEmojis[i], v)
 		} else {
-			embed.Description += fmt.Sprintf("** \n%s %s \n\n ** ", t.optionEmojis[i], v)
+			embed.Description += fmt.Sprintf("\n%s\u2002**%s**", t.optionEmojis[i], v)
 		}
 	}
 
@@ -311,7 +311,7 @@ func (t *triviaSession) buildEmbed() *discordgo.MessageEmbed {
 		timeLeft := t.startedAt.Add(t.duration)
 		embed.Fields = append(embed.Fields, &discordgo.MessageEmbedField{
 			Name:  "Timer",
-			Value: fmt.Sprintf("ends **<t:%d:R> \n**", timeLeft.Unix()),
+			Value: fmt.Sprintf("ends <t:%d:R>", timeLeft.Unix()),
 		})
 	}
 
@@ -330,13 +330,13 @@ func (t *triviaSession) buildEmbed() *discordgo.MessageEmbed {
 
 		totalWinners := len(winnerResponses)
 		if totalParticipants == 0 {
-			field.Value = "**No one participated :( \n **"
+			field.Value = "No one participated :("
 		} else if totalWinners == 0 {
-			field.Value = fmt.Sprintf("**No Winners from %d participants! \n **", totalParticipants)
+			field.Value = fmt.Sprintf("No winners from %d participants!", totalParticipants)
 		} else {
-			field.Value = fmt.Sprintf("**%d winners from %d participants! \n **", totalWinners, totalParticipants)
+			field.Value = fmt.Sprintf("%d winners from %d participants!\n", totalWinners, totalParticipants)
 			if totalWinners > 20 {
-				field.Value += "**First 20 winners: \n **"
+				field.Value += "First 20 winners:\n"
 				winnerResponses = winnerResponses[:20]
 			}
 			for _, v := range winnerResponses {
@@ -346,11 +346,11 @@ func (t *triviaSession) buildEmbed() *discordgo.MessageEmbed {
 		embed.Fields = append(embed.Fields, field)
 	} else if !t.ended && len(t.SelectedOptions) > 0 {
 		field := &discordgo.MessageEmbedField{
-			Name: fmt.Sprintf("** \nTotal Participants : %d **", totalParticipants),
+			Name: fmt.Sprintf("Participants (%d)", totalParticipants),
 		}
 		for i, v := range t.SelectedOptions {
 			if i > 19 {
-				field.Name = fmt.Sprintf("** \nTotal Participants : %d, Showing first 20 below **", totalParticipants)
+				field.Name = fmt.Sprintf("Participants (%d, the first 20)", totalParticipants)
 				//show only the first 20 participants while trivia is in session and hasn't ended
 				break
 			}
@@ -359,6 +359,7 @@ func (t *triviaSession) buildEmbed() *discordgo.MessageEmbed {
 		embed.Fields = append(embed.Fields, field)
 	}
 
+	commands.TidyEmbed(embed) // AVARIA: our layout
 	return embed
 }
 
