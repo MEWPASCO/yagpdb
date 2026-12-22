@@ -2,7 +2,6 @@ package invitetracker
 
 import (
 	"encoding/json"
-	"fmt"
 	"sync"
 	"time"
 
@@ -163,24 +162,14 @@ func handleMemberAdd(evt *eventsystem.EventData) (retry bool, err error) {
 	storeJoin(ma.GuildID, ma.User.ID, info)
 
 	if conf.LogChannel != 0 {
-		count := ""
+		invites := int64(-1)
 		if info.InviterID != 0 && info.Type == JoinInvite {
 			if s, err := inviterStats(ma.GuildID, info.InviterID, conf.FakeHours); err == nil {
-				count = fmt.Sprintf(" and now has **%d** invites", s.Real)
+				invites = int64(s.Real)
 			}
 		}
-		var line string
-		switch info.Type {
-		case JoinInvite:
-			line = fmt.Sprintf("<@%d> joined using %s%s.", ma.User.ID, info.Describe(), count)
-		case JoinVanity:
-			line = fmt.Sprintf("<@%d> joined using the vanity invite.", ma.User.ID)
-		case JoinOAuth:
-			line = fmt.Sprintf("<@%d> was added through %s.", ma.User.ID, info.Describe())
-		default:
-			line = fmt.Sprintf("<@%d> joined, I couldn't figure out how.", ma.User.ID)
-		}
-		send(conf.LogChannel, line)
+		inviter := lookupName(ma.GuildID, info.InviterID, info.Inviter)
+		send(conf.LogChannel, joinText(ma.User, info, inviter, invites))
 	}
 	return false, nil
 }
@@ -206,22 +195,13 @@ func handleMemberRemove(evt *eventsystem.EventData) (retry bool, err error) {
 	if conf.LogChannel == 0 {
 		return false, nil
 	}
-	name := mr.User.String()
-	var line string
-	switch {
-	case !found:
-		line = fmt.Sprintf("**%s** left. I don't know how they joined.", name)
-	case JoinType(jt) == JoinVanity:
-		line = fmt.Sprintf("**%s** left. They joined using the vanity invite.", name)
-	case JoinType(jt) == JoinInvite && inviterID != 0:
+	info := &JoinInfo{Type: JoinType(jt), Code: code, InviterID: inviterID}
+	var invites int64
+	if found && info.Type == JoinInvite && inviterID != 0 {
 		s, _ := inviterStats(mr.GuildID, inviterID, conf.FakeHours)
-		line = fmt.Sprintf("**%s** left. They were invited by <@%d> (`%s`), who now has **%d** invites.", name, inviterID, code, s.Real)
-	case JoinType(jt) == JoinOAuth:
-		line = fmt.Sprintf("**%s** left. They joined using OAuth.", name)
-	default:
-		line = fmt.Sprintf("**%s** left. I couldn't figure out how they joined.", name)
+		invites = int64(s.Real)
 	}
-	send(conf.LogChannel, line)
+	send(conf.LogChannel, leaveText(mr.User, found, info, lookupName(mr.GuildID, inviterID, ""), invites))
 	return false, nil
 }
 
