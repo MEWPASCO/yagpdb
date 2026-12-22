@@ -51,9 +51,11 @@ func TidyEmbed(e *discordgo.MessageEmbed) {
 	}
 
 	var rows []string
+	member := ""
 	if m := userInTitle.FindStringSubmatch(e.Title); m != nil {
 		e.Title = m[1]
-		rows = append(rows, "**Member:** <@"+m[2]+">\n-# "+m[2])
+		member = "**Member:** <@" + m[2] + ">\n-# " + m[2]
+		rows = append(rows, member)
 	}
 	e.Title = leadingEmoji.ReplaceAllString(e.Title, "$1\u2002$2")
 
@@ -70,6 +72,9 @@ func TidyEmbed(e *discordgo.MessageEmbed) {
 	}
 	if d := strings.Join(rows, gap); utf8.RuneCountInString(d) <= maxDescription {
 		e.Description, e.Fields = d, nil
+	} else if member != "" {
+		// too long for one text, the fields stay; the title just lost the member though
+		e.Description = strings.TrimSuffix(member+RowGap+e.Description, RowGap)
 	}
 }
 

@@ -41,6 +41,10 @@ func TestTidyEmbed(t *testing.T) {
 	if TidyEmbed(long); len(long.Fields) != 5 || long.Description != "" {
 		t.Error("a long embed lost its fields")
 	}
+	long.Title = "Warnings - User : 579327734052814858"
+	if TidyEmbed(long); long.Title != "Warnings" || long.Description != "**Member:** <@579327734052814858>\n-# 579327734052814858" || len(long.Fields) != 5 {
+		t.Errorf("a long warning list lost its member: %q %q", long.Title, long.Description)
+	}
 	TidyEmbed(nil)
 }
 
