@@ -141,6 +141,7 @@ func (p *PaginatedResponse) Send(data *dcmd.Data) ([]*discordgo.Message, error) 
 	}
 	embed.Footer = pm.pageFooter(p.initPage)
 	embed.Timestamp = time.Now().Format(time.RFC3339)
+	styled(embed) // AVARIA
 	msg := &discordgo.Message{}
 	switch data.TriggerType {
 	case dcmd.TriggerTypeSlashCommands:
@@ -228,6 +229,7 @@ func (p *PaginatedMessage) HandlePageButtonClick(ic *discordgo.InteractionCreate
 
 	newMsg.Footer = p.pageFooter(newPage)
 	newMsg.Timestamp = time.Now().Format(time.RFC3339)
+	styled(newMsg) // AVARIA
 
 	err = p.edit(newMsg, createNavigationButtons(newPage <= 1, nextButtonDisabled))
 
@@ -263,6 +265,7 @@ OUTER:
 		lastMessage := p.LastResponse
 		lastMessage.Footer = p.pageFooter(p.CurrentPage)
 		lastMessage.Timestamp = time.Now().Format(time.RFC3339)
+		styled(lastMessage) // AVARIA
 
 		p.mu.Lock()
 		err := p.edit(lastMessage, []discordgo.TopLevelComponent{})

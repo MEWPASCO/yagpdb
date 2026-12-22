@@ -34,20 +34,30 @@ func ReplyEmbed(color int, fact string, jokes ...string) *discordgo.MessageEmbed
 
 // styledReply returns the embed version of a reply, or the reply itself if it has none.
 func styledReply(yc *YAGCommand, data *dcmd.Data, resp any) any {
-	if data.GuildData == nil {
+	if data.GuildData == nil || ownLook[yc.Name] {
 		return resp
 	}
 
 	var text string
 	switch t := resp.(type) {
+	case *discordgo.MessageEmbed:
+		TidyEmbed(t)
+	case []*discordgo.MessageEmbed:
+		for _, e := range t {
+			TidyEmbed(e)
+		}
 	case string:
 		text = t
 	case *EphemeralOrGuild:
+		TidyEmbed(t.Embed)
 		if t.Embed == nil {
 			text = t.Content
 		}
 	case *dcmd.TemporaryResponse:
 		text, _ = t.Response.(string)
+		if e, ok := t.Response.(*discordgo.MessageEmbed); ok {
+			TidyEmbed(e)
+		}
 	}
 	if text == "" || utf8.RuneCountInString(text) > 3500 {
 		return resp
@@ -64,7 +74,14 @@ func styledReply(yc *YAGCommand, data *dcmd.Data, resp any) any {
 		embed = StyleReply(yc, data, text)
 	}
 	if embed == nil {
+		embed = textEmbed(text)
+	}
+	if embed == nil {
 		return resp
+	}
+	embed.Color = 0 // the dark line, like everywhere else
+	if fact, ok := strings.CutPrefix(embed.Description, "**"); ok {
+		embed.Description = "**" + leadingEmoji.ReplaceAllString(fact, "$1\u2002$2") // a bit more air after the emoji
 	}
 
 	switch t := resp.(type) {
