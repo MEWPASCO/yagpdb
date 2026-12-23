@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/botlabs-gg/yagpdb/v2/analytics"
 	"github.com/botlabs-gg/yagpdb/v2/antiphishing"
+	"github.com/botlabs-gg/yagpdb/v2/birthdays" // AVARIA
 	"github.com/botlabs-gg/yagpdb/v2/bulkrole"
 	"github.com/botlabs-gg/yagpdb/v2/common/featureflags"
 	"github.com/botlabs-gg/yagpdb/v2/common/prom"
@@ -114,6 +115,7 @@ func main() {
 	invitetracker.RegisterPlugin() // AVARIA
 	eventlog.RegisterPlugin()      // AVARIA
 	dashlayout.RegisterPlugin()    // AVARIA
+	birthdays.RegisterPlugin()     // AVARIA
 
 	// Register confusables replacer
 	confusables.Init()
