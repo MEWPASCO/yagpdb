@@ -12,6 +12,7 @@ import (
 	"github.com/botlabs-gg/yagpdb/v2/eventlog"      // AVARIA
 	"github.com/botlabs-gg/yagpdb/v2/invitetracker" // AVARIA
 	"github.com/botlabs-gg/yagpdb/v2/lib/confusables"
+	"github.com/botlabs-gg/yagpdb/v2/pets" // AVARIA
 	"github.com/botlabs-gg/yagpdb/v2/trivia"
 	"github.com/botlabs-gg/yagpdb/v2/twitch"
 	"github.com/botlabs-gg/yagpdb/v2/voiceroles"
@@ -116,6 +117,7 @@ func main() {
 	eventlog.RegisterPlugin()      // AVARIA
 	dashlayout.RegisterPlugin()    // AVARIA
 	birthdays.RegisterPlugin()     // AVARIA
+	pets.RegisterPlugin()          // AVARIA
 
 	// Register confusables replacer
 	confusables.Init()
