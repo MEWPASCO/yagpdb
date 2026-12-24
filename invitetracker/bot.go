@@ -37,9 +37,13 @@ func (p *Plugin) BotInit() {
 
 type knownInvite struct {
 	Uses      int
+	MaxUses   int // 0 = no limit
 	InviterID int64
 	Inviter   string
 }
+
+// usedUp: the next join is the last one, and Discord deletes the invite with it.
+func (k knownInvite) usedUp() bool { return k.MaxUses > 0 && k.Uses+1 >= k.MaxUses }
 
 type deletedInvite struct {
 	knownInvite
@@ -71,7 +75,7 @@ func fetchInvites(guildID int64) (map[string]knownInvite, int, error) {
 	}
 	out := make(map[string]knownInvite, len(list))
 	for _, inv := range list {
-		ki := knownInvite{Uses: inv.Uses}
+		ki := knownInvite{Uses: inv.Uses, MaxUses: inv.MaxUses}
 		if inv.Inviter != nil {
 			ki.InviterID = inv.Inviter.ID
 			ki.Inviter = inv.Inviter.String()
@@ -125,7 +129,7 @@ func handleInviteCreate(evt *eventsystem.EventData) (retry bool, err error) {
 	if !g.loaded {
 		return false, nil
 	}
-	ki := knownInvite{Uses: ic.Uses}
+	ki := knownInvite{Uses: ic.Uses, MaxUses: ic.MaxUses}
 	if ic.Inviter != nil {
 		ki.InviterID = ic.Inviter.ID
 		ki.Inviter = ic.Inviter.Username
@@ -141,8 +145,11 @@ func handleInviteDelete(evt *eventsystem.EventData) (retry bool, err error) {
 	defer g.mu.Unlock()
 	if old, ok := g.invites[id.Code]; ok {
 		// An invite that hits its max uses is deleted at the same moment the member joins,
-		// so remember it for a bit to attribute that join.
-		g.deleted = append(g.deleted, deletedInvite{knownInvite: old, Code: id.Code, At: time.Now()})
+		// so remember it for a bit to attribute that join. One that somebody deleted by hand
+		// or that expired has nothing to do with a join.
+		if old.usedUp() {
+			g.deleted = append(g.deleted, deletedInvite{knownInvite: old, Code: id.Code, At: time.Now()})
+		}
 		delete(g.invites, id.Code)
 	}
 	return false, nil
@@ -183,6 +190,9 @@ func handleMemberRemove(evt *eventsystem.EventData) (retry bool, err error) {
 	if !conf.Enabled {
 		return false, nil
 	}
+
+	// or the event log shows the old invite if they come back within the hour
+	_ = common.RedisPool.Do(radix.Cmd(nil, "DEL", joinInfoKey(mr.GuildID, mr.User.ID)))
 
 	var inviterID int64
 	var code string

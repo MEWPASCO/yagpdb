@@ -6,6 +6,7 @@ import (
 
 	"github.com/botlabs-gg/yagpdb/v2/commands"
 	"github.com/botlabs-gg/yagpdb/v2/lib/dcmd"
+	"github.com/botlabs-gg/yagpdb/v2/lib/discordgo"
 )
 
 var _ commands.CommandProvider = (*Plugin)(nil)
@@ -39,7 +40,11 @@ var cmdInvites = &commands.YAGCommand{
 		if err != nil {
 			return nil, err
 		}
-		return fmt.Sprintf("<@%d> has **%d** invites (%d left, %d fake: left within %dh).", target, s.Real, s.Left, s.Fake, conf.FakeHours), nil
+		return &discordgo.MessageEmbed{Title: "✉️\u2002Invites", Description: strings.Join([]string{
+			fmt.Sprintf("**Member:** <@%d>", target),
+			fmt.Sprintf("**Still here:** %d\n**Left again:** %d\n**Fake:** %d", s.Real, s.Left, s.Fake),
+			fmt.Sprintf("-# Fake means they left within %d hours", conf.FakeHours),
+		}, commands.RowGap)}, nil
 	},
 }
 
@@ -66,10 +71,9 @@ var cmdInviteLeaderboard = &commands.YAGCommand{
 			return "No tracked invites yet.", nil
 		}
 		var b strings.Builder
-		b.WriteString("**Invite leaderboard**\n")
 		for i, e := range entries {
-			fmt.Fprintf(&b, "`#%-2d` <@%d>: **%d** (%d left, %d fake)\n", i+1, e.InviterID, e.Real, e.Left, e.Fake)
+			fmt.Fprintf(&b, "**%d.** <@%d>: **%d**\n-# %d left again, %d fake\n", i+1, e.InviterID, e.Real, e.Left, e.Fake)
 		}
-		return b.String(), nil
+		return &discordgo.MessageEmbed{Title: "✉️\u2002Best inviters", Description: strings.TrimSpace(b.String())}, nil
 	},
 }
