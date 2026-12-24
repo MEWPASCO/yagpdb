@@ -621,8 +621,37 @@ var ModerationCommands = []*commands.YAGCommand{
 				return "No report channel set up", nil
 			}
 
-			// AVARIA: event log style, see modlog_avaria.go
-			send := avariaReportMessage(parsed.GuildData.GS.ID, parsed.Author, &target, parsed.Args[1].Str(), logLink, parsed.ChannelID, config.ReportMentionRoles)
+			var topContent strings.Builder
+			if len(config.ReportMentionRoles) > 0 {
+				for _, r := range config.ReportMentionRoles {
+					topContent.WriteString(fmt.Sprintf("<@&%d>", r))
+				}
+				topContent.WriteString(":\n")
+			}
+			topContent.WriteString(fmt.Sprintf("%s reported **%s (ID %d)**", parsed.Author.Mention(), target.String(), target.ID))
+
+			embed := &discordgo.MessageEmbed{
+				Author: &discordgo.MessageEmbedAuthor{
+					Name:    fmt.Sprintf("%s (ID %d)", parsed.Author.String(), parsed.Author.ID),
+					IconURL: discordgo.EndpointUserAvatar(parsed.Author.ID, parsed.Author.Avatar),
+				},
+				Description: fmt.Sprintf("🔍**Reported** %s *(ID %d)*\n📄**Reason:** %s ([Logs](%s))\n**Channel:** <#%d>", target.String(), target.ID, parsed.Args[1].Value, logLink, parsed.ChannelID),
+				Color:       0xee82ee,
+				Thumbnail: &discordgo.MessageEmbedThumbnail{
+					URL: discordgo.EndpointUserAvatar(target.ID, target.Avatar),
+				},
+			}
+
+			send := &discordgo.MessageSend{
+				Content: topContent.String(),
+				Embeds:  []*discordgo.MessageEmbed{embed},
+				AllowedMentions: discordgo.AllowedMentions{
+					Parse: []discordgo.AllowedMentionType{discordgo.AllowedMentionTypeUsers, discordgo.AllowedMentionTypeRoles},
+				},
+			}
+
+			// AVARIA: event log style, see modlog_avaria.go. The block above stays, so official changes to it don't clash
+			send = avariaReportMessage(parsed.GuildData.GS.ID, parsed.Author, &target, parsed.Args[1].Str(), logLink, parsed.ChannelID, config.ReportMentionRoles)
 			_, err = common.BotSession.ChannelMessageSendComplex(channelID, send)
 			if err != nil {
 				return "Something went wrong while sending your report!", err

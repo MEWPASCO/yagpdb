@@ -526,13 +526,15 @@ func nestCard(guildID, userID int64, now time.Time) (*card, error) {
 		rows = append(rows, "**Special:** "+s)
 	}
 	var eggs []string
+	last := ""
 	for _, x := range all {
 		if x.nap(now); x.Announced == Egg {
+			last = x.Name
 			eggs = append(eggs, "🥚\u2002**"+x.Name+":** "+x.napText(now))
 		}
 	}
 	if len(eggs) > 0 {
-		rows = append(rows, strings.Join(eggs, "\n")+"\n-# Bring one home: `mypet stable "+all[len(all)-1].Name+"`")
+		rows = append(rows, strings.Join(eggs, "\n")+"\n-# Bring one home: `mypet stable "+last+"`")
 	}
 	if len(friends) > 0 {
 		rows = append(rows, "**Days together:**\n"+strings.Join(friends, "\n"))

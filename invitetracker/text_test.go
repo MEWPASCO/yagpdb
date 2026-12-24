@@ -12,6 +12,7 @@ func TestTexts(t *testing.T) {
 	const me = "\n-# Member: @\\_new\\_guy · 11"
 	cases := []struct{ got, want string }{
 		{joinText(u, inv, "wolfy", 3), "<@11> joined using invite `abc` from <@22>, who now has **3** invites." + me + "\n-# Invited by: @wolfy · 22"},
+		{joinText(u, inv, "", 1), "<@11> joined using invite `abc` from <@22>, who now has **1** invite." + me + "\n-# Invited by: 22"},
 		{joinText(u, inv, "", -1), "<@11> joined using invite `abc` from <@22>." + me + "\n-# Invited by: 22"},
 		{joinText(u, &JoinInfo{Type: JoinInvite, Code: "abc"}, "", -1), "<@11> joined using invite `abc`." + me},
 		{joinText(u, &JoinInfo{Type: JoinVanity}, "", -1), "<@11> joined using the vanity invite." + me},
@@ -23,6 +24,17 @@ func TestTexts(t *testing.T) {
 	for _, c := range cases {
 		if c.got != c.want {
 			t.Errorf("got\n%s\nwant\n%s", c.got, c.want)
+		}
+	}
+}
+
+func TestUsedUp(t *testing.T) {
+	for _, c := range []struct {
+		uses, max int
+		want      bool
+	}{{0, 0, false}, {5, 0, false}, {0, 1, true}, {3, 5, false}, {4, 5, true}} {
+		if got := (knownInvite{Uses: c.uses, MaxUses: c.max}).usedUp(); got != c.want {
+			t.Errorf("%+v: %v", c, got)
 		}
 	}
 }

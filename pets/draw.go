@@ -85,12 +85,10 @@ var furColors = []Color{
 }
 
 const (
-	pixel         = 8 // how big one pixel of the art is in the picture
-	sceneWidth    = 80
-	sceneHeight   = 43
-	pictureWidth  = sceneWidth * pixel
-	pictureHeight = sceneHeight * pixel
-	ground        = 40 // where the feet are
+	pixel       = 8 // how big one pixel of the art is in the picture
+	sceneWidth  = 80
+	sceneHeight = 43
+	ground      = 40 // where the feet are
 )
 
 type look struct {

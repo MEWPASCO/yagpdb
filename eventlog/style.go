@@ -220,13 +220,6 @@ func trunc(s string, max int) string {
 	return string(r[:max-1]) + "…"
 }
 
-func displayName(u *discordgo.User) string {
-	if u.Bot {
-		return u.Username + " (bot)"
-	}
-	return u.Username
-}
-
 // Mentions get a small grey line underneath with the plain name and ID, so the log
 // stays readable after a member leaves or a channel/role is deleted (the mention then
 // shows as "unknown"). The line also spaces the rows out a bit.

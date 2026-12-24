@@ -289,3 +289,41 @@ func TestMarksSheet(t *testing.T) {
 	d, _ = paintDex(mine).png()
 	os.WriteFile(dir+"/dex.png", d, 0o644)
 }
+
+// The color in the picture of a wild egg has to be the one that hatches.
+func TestRareColorStays(t *testing.T) {
+	for color, want := range map[string]bool{"red": true, "ocean": false, "mix-ocean-pink": false} {
+		if got := newPet(1, "a", "cat", color, start).canBeLucky(); got != want {
+			t.Error(color, got)
+		}
+	}
+	p := newPet(1, "a", "cat", "red", start)
+	p.Family = "a|b||||"
+	if p.canBeLucky() {
+		t.Error("a baby has its color from the parents")
+	}
+}
+
+// Discord takes 4096 characters, with nothing and with everything reached.
+func TestLongCards(t *testing.T) {
+	all := things{}
+	for _, g := range goals {
+		all[goalKey+g.Key] = 1
+	}
+	for _, f := range finds {
+		all[findKey+f.Key] = 100
+	}
+	for _, f := range fishes {
+		all[fishKey+f.Key] = 100
+	}
+	for _, c := range furColors {
+		all[colorKey+c.Key] = 1
+	}
+	for name, mine := range map[string]things{"nothing": {}, "everything": all} {
+		for what, text := range map[string]string{"goals": goalsCard(1, mine, "").Embed.Description, "album": album(mine, "x").Description, "shop": shopCard(1, mine, christmas, "").Embed.Description} {
+			if n := len([]rune(text)); n > 4000 {
+				t.Errorf("%s with %s: %d", what, name, n)
+			}
+		}
+	}
+}

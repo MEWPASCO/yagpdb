@@ -355,7 +355,7 @@ func clicked(guildID, ownerID, userID int64, a *action, now time.Time) (*card, e
 // showOwn also tells about growing up. For the server pet that's a post of its own.
 func showOwn(guildID int64, p *Pet, conf *Config, now time.Time, news string) (*card, error) {
 	if p.OwnerID != 0 {
-		news = strings.TrimSpace(p.homeNews + "\n\n" + news)
+		news = strings.TrimSpace(takeNews(guildID, p.OwnerID) + "\n\n" + news)
 		if grew := p.noticeGrowth(); grew != "" {
 			if err := setMax(common.PQ, guildID, p.OwnerID, statKey+"stage", int(p.Announced)); err != nil {
 				return nil, err

@@ -17,7 +17,7 @@ func joinText(user *discordgo.User, info *JoinInfo, inviter string, invites int6
 	case JoinInvite:
 		line = fmt.Sprintf("<@%d> joined using %s", user.ID, info.Describe())
 		if info.InviterID != 0 && invites >= 0 {
-			line += fmt.Sprintf(", who now has **%d** invites", invites)
+			line += fmt.Sprintf(", who now has %s", count(invites))
 		}
 		line += "."
 	case JoinVanity:
@@ -28,6 +28,13 @@ func joinText(user *discordgo.User, info *JoinInfo, inviter string, invites int6
 		line = fmt.Sprintf("<@%d> joined, I couldn't figure out how.", user.ID)
 	}
 	return line + who(user, info, inviter)
+}
+
+func count(invites int64) string {
+	if invites == 1 {
+		return "**1** invite"
+	}
+	return fmt.Sprintf("**%d** invites", invites)
 }
 
 // leaveText: found is whether we saw them join.
@@ -43,7 +50,7 @@ func leaveText(user *discordgo.User, found bool, info *JoinInfo, inviter string,
 	case info.Type == JoinVanity:
 		line += "They joined using the vanity invite."
 	case info.Type == JoinInvite && info.InviterID != 0:
-		line += fmt.Sprintf("They were invited by <@%d> (`%s`), who now has **%d** invites.", info.InviterID, info.Code, invites)
+		line += fmt.Sprintf("They were invited by <@%d> (`%s`), who now has %s.", info.InviterID, info.Code, count(invites))
 	case info.Type == JoinOAuth:
 		line += "They joined using OAuth."
 	default:

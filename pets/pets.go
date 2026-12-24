@@ -5,6 +5,7 @@ package pets
 import (
 	"database/sql"
 	"errors"
+	"fmt"
 	"math/rand"
 	"regexp"
 	"strings"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/botlabs-gg/yagpdb/v2/common"
 	"github.com/botlabs-gg/yagpdb/v2/lib/discordgo"
+	"github.com/mediocregopher/radix/v3"
 )
 
 type Plugin struct{}
@@ -161,11 +163,6 @@ CREATE TABLE IF NOT EXISTS pets_pairs (
 	last_day INT NOT NULL,
 	PRIMARY KEY (guild_id, a, b)
 );
-`, `
--- eggs took one hour before, nobody has to go back into the egg
-UPDATE pets SET growth = 12 WHERE owner_id != 0 AND announced > 0 AND growth < 12;
-`, `
-UPDATE pets_stable SET growth = 12 WHERE announced > 0 AND growth < 12;
 `}
 
 const defaultTimezone = "Europe/Berlin"
@@ -504,7 +501,38 @@ func withPet(guildID, ownerID int64, conf *Config, now time.Time, f func(tx *sql
 	if err != nil {
 		return nil, err
 	}
+	if p.homeNews != "" {
+		saveNews(guildID, ownerID, p.homeNews)
+	}
 	return p, nil
+}
+
+// The news about a pet wait until somebody looks at it. It can also come home or hatch while its
+// owner is in the shop or on a visit, and nobody would hear about it.
+
+func newsKey(guildID, ownerID int64) string { return fmt.Sprintf("pets_news:%d:%d", guildID, ownerID) }
+
+func saveNews(guildID, ownerID int64, text string) {
+	key := newsKey(guildID, ownerID)
+	err := common.RedisPool.Do(radix.Cmd(nil, "RPUSH", key, text))
+	if err == nil {
+		err = common.RedisPool.Do(radix.Cmd(nil, "EXPIRE", key, "2592000")) // 30 days
+	}
+	if err != nil {
+		logger.WithError(err).WithField("guild", guildID).Error("pets: couldn't keep the news")
+	}
+}
+
+func takeNews(guildID, ownerID int64) string {
+	var all []string
+	key := newsKey(guildID, ownerID)
+	if err := common.RedisPool.Do(radix.Cmd(&all, "LRANGE", key, "0", "-1")); err != nil {
+		logger.WithError(err).WithField("guild", guildID).Error("pets: couldn't load the news")
+	}
+	if len(all) > 0 {
+		unlock(key)
+	}
+	return strings.Join(all[max(len(all)-5, 0):], "\n\n")
 }
 
 // surprises is what happens to the pet of a member while nobody looks.
@@ -535,7 +563,7 @@ func (p *Pet) surprises(tx *sql.Tx, guildID int64, now time.Time, conf *Config) 
 			return err
 		}
 	}
-	if p.Family != "" { // it has its color from the parents
+	if !p.canBeLucky() {
 		return nil
 	}
 	mine, err := getThings(tx, guildID, p.OwnerID)
@@ -551,6 +579,12 @@ func (p *Pet) surprises(tx *sql.Tx, guildID int64, now time.Time, conf *Config) 
 		return addThing(tx, guildID, p.OwnerID, colorKey+c.Key, 1)
 	}
 	return nil
+}
+
+// canBeLucky: a color from the parents or a rare one from a wild egg stays as it is.
+func (p *Pet) canBeLucky() bool {
+	c := colorByKey(p.Color)
+	return p.Family == "" && (c == nil || !c.Special)
 }
 
 func releasePet(guildID, ownerID int64) error {

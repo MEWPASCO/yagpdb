@@ -815,7 +815,9 @@ func gardenCard(guildID int64, now time.Time) (*card, error) {
 		if p.Walking && now.Before(p.WalkUntil) {
 			name += " (on a walk)"
 		} else {
-			looks = append(looks, p.look(p.mood(local.Hour()), local, mine))
+			l := p.look(p.mood(local.Hour()), local, mine)
+			l.Away = false // back already, only nobody looked yet
+			looks = append(looks, l)
 		}
 		names = append(names, name)
 	}

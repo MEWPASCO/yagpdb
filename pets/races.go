@@ -294,6 +294,12 @@ func joinRace(guildID, channelID, userID int64, now time.Time) (*card, error) {
 		if n == 0 {
 			return refusal("They just started! Next time.")
 		}
+		if n > raceMax+1 { // two clicks at once for the last lane, the first entry is the time
+			if err := common.RedisPool.Do(radix.FlatCmd(nil, "LREM", raceKey(channelID), -1, userID)); err != nil {
+				return err
+			}
+			return refusal("All lanes are taken. Cheer loudly!")
+		}
 		return nil
 	})
 	if err != nil {

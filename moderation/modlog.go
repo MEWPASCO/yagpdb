@@ -62,13 +62,36 @@ func CreateModlogEmbed(config *Config, author *discordgo.User, action ModlogActi
 		reason = "(no reason specified)"
 	}
 
-	// AVARIA: event log style instead of the old embed
+	embed := &discordgo.MessageEmbed{
+		Author: &discordgo.MessageEmbedAuthor{
+			Name:    fmt.Sprintf("%s (ID %d)", author.String(), author.ID),
+			IconURL: discordgo.EndpointUserAvatar(author.ID, author.Avatar),
+		},
+		Thumbnail: &discordgo.MessageEmbedThumbnail{
+			URL: discordgo.EndpointUserAvatar(target.ID, target.Avatar),
+		},
+		Color: action.Color,
+		Description: fmt.Sprintf("**%s%s** %s *(ID %d)*\n📄**Reason:** %s",
+			action.Emoji, action.Prefix, target.String(), target.ID, reason),
+	}
+
+	if logLink != "" {
+		embed.Description += " ([Logs](" + logLink + "))"
+	}
+
+	if action.Footer != "" {
+		embed.Footer = &discordgo.MessageEmbedFooter{
+			Text: action.Footer,
+		}
+	}
+
+	// AVARIA: event log style instead of the old embed. The block above stays, so official changes to it don't clash
 	var styleAuthor *discordgo.User
 	if !emptyAuthor {
 		styleAuthor = author
 	}
 	send := avariaModlogMessage(config.GuildID, styleAuthor, action, target, reason, logLink)
-	embed := send.Embeds[0]
+	embed = send.Embeds[0]
 
 	m, err := common.BotSession.ChannelMessageSendComplex(channelID, send)
 	if err != nil {
