@@ -15,16 +15,22 @@ import (
 type Kind struct {
 	Key, Name, Emoji string
 	Color            string // its natural color
+	Goal             string // what has to be reached first, "" = for everybody
 }
 
 var kinds = []Kind{
-	{"dog", "Dog", "🐶", "gold"},
-	{"cat", "Cat", "🐱", "black"},
-	{"wolf", "Wolf", "🐺", "grey"},
-	{"fox", "Fox", "🦊", "orange"},
-	{"bunny", "Bunny", "🐰", "white"},
-	{"dragon", "Dragon", "🐲", "green"},
-	{"penguin", "Penguin", "🐧", "blue"},
+	{"dog", "Dog", "🐶", "gold", ""},
+	{"cat", "Cat", "🐱", "black", ""},
+	{"wolf", "Wolf", "🐺", "grey", ""},
+	{"fox", "Fox", "🦊", "orange", ""},
+	{"bunny", "Bunny", "🐰", "white", ""},
+	{"dragon", "Dragon", "🐲", "green", ""},
+	{"penguin", "Penguin", "🐧", "blue", ""},
+	{"duck", "Duck", "🦆", "gold", "butterfly"},
+	{"owl", "Owl", "🦉", "brown", "grownup"},
+	{"axolotl", "Axolotl", "🦎", "pink", "aquarium"},
+	{"robot", "Robot", "🤖", "grey", "champion"},
+	{"unicorn", "Unicorn", "🦄", "white", "month"},
 }
 
 // Color is a fur color. The special ones fade from top to bottom and have to be found.
@@ -33,6 +39,7 @@ type Color struct {
 	top, bottom, light color.NRGBA
 	Special            bool
 	Season             season
+	Goal               string // reached with a goal, not found
 }
 
 func plain(key, name string, fur, light uint32) Color {
@@ -41,6 +48,12 @@ func plain(key, name string, fur, light uint32) Color {
 
 func fade(key, name string, top, bottom, light uint32, s season) Color {
 	return Color{Key: key, Name: name, top: rgb(top), bottom: rgb(bottom), light: rgb(light), Special: true, Season: s}
+}
+
+func reward(key, name string, top, bottom, light uint32, goal string) Color {
+	c := fade(key, name, top, bottom, light, always)
+	c.Goal = goal
+	return c
 }
 
 var furColors = []Color{
@@ -61,6 +74,14 @@ var furColors = []Color{
 	fade("candy", "Candy cane", 0xE0445A, 0xFFF1F1, 0xFFFFFF, christmas),
 	fade("pumpkin", "Pumpkin", 0xF28A2E, 0x5B3A78, 0xFFD58A, halloween),
 	fade("blossom", "Blossom", 0xFFB3D1, 0x9ADBA8, 0xFFF6FA, easter),
+	reward("aurora", "Aurora", 0x5AF0B0, 0x7A5AE0, 0xD8FFF0, "heart"),
+	reward("ice", "Ice", 0xE8FBFF, 0x7CC4EE, 0xFFFFFF, "busy"),
+	reward("slime", "Slime", 0xB8F04A, 0x3FA05A, 0xEEFFC0, "alchemist"),
+	reward("lava", "Lava", 0x4A2028, 0xFF6A2A, 0xFFD84A, "racer"),
+	reward("golden", "Pure gold", 0xFFE88A, 0xD99A1E, 0xFFFBE0, "rich"),
+	reward("shadow", "Shadow", 0x3A3550, 0x15121F, 0x8C5BE0, "nightowl"),
+	reward("retro", "Retro", 0x9BBC0F, 0x306230, 0xCADC5A, "oldschool"),
+	reward("rainbow", "Rainbow", 0xFF5A5A, 0x8A5AFF, 0xFFFFFF, "collector"),
 }
 
 const (
@@ -83,12 +104,16 @@ type look struct {
 	Food              float64
 	Hatching          float64 // 0 to 1, for the cracks in the egg
 	Away              bool    // on a walk
+	Effect            string  // of a potion or a trick
 }
 
 // paint draws the pet where it lives, and maybe a friend next to it.
 func paint(l look, guests ...look) *canvas {
 	c := newCanvas(sceneWidth, sceneHeight, pixel)
 	c.place(l)
+	if l.Effect == "disco" {
+		c.disco()
+	}
 	if l.Away {
 		c.pawPrints()
 		return c
@@ -97,13 +122,13 @@ func paint(l look, guests ...look) *canvas {
 	if len(guests) > 0 {
 		x -= 10
 		for _, g := range guests {
-			c.pet(sceneWidth/2+11, ground, g)
+			c.effect(sceneWidth/2+11, ground, g)
 		}
 		c.stamp(sceneWidth/2-2, ground-19, heart, colors{'#': rgb(0xF0587C), '+': rgb(0xFFB0C2)})
 	} else {
 		c.bubble(x+9, ground-22, l)
 	}
-	c.pet(x, ground, l)
+	c.effect(x, ground, l)
 	return c
 }
 
@@ -120,13 +145,13 @@ func paintAll(looks []look, hour int, s season) *canvas {
 			if row%2 == 1 && len(line) == perRow {
 				x += 3
 			}
-			c.pet(x, h-3-row*17, l)
+			c.effect(x, h-3-row*17, l)
 		}
 	}
 	return c
 }
 
-// The art: letters instead of pixels. | top row, eyes, neck, middle column, rows that are left out for small ones
+// The art: letters instead of pixels. | top row, eyes, neck, middle column
 
 //go:embed assets/pets.txt
 var artText string
@@ -134,7 +159,6 @@ var artText string
 type sprite struct {
 	rows                 []string
 	top, eyes, neck, mid int
-	drop                 []int
 }
 
 var sprites = parseSprites(artText)
@@ -147,37 +171,7 @@ func parseSprites(text string) map[string]sprite {
 		num := func(s string) int { n, _ := strconv.Atoi(s); return n }
 		f := strings.Fields(info)
 		s := sprite{rows: lines[1:], top: num(f[0]), eyes: num(f[1]), neck: num(f[2]), mid: num(f[3])}
-		for _, d := range strings.Split(f[4], ",") {
-			s.drop = append(s.drop, num(d))
-		}
 		out[name] = s
-	}
-	return out
-}
-
-// smaller leaves out up to n rows.
-func (s sprite) smaller(n int) sprite {
-	gone := s.drop[:min(max(n, 0), len(s.drop))]
-	out := sprite{mid: s.mid, top: s.top, eyes: s.eyes, neck: s.neck}
-	for y, row := range s.rows {
-		skip := false
-		for _, g := range gone {
-			skip = skip || g == y
-		}
-		if !skip {
-			out.rows = append(out.rows, row)
-			continue
-		}
-		for _, v := range []*int{&out.top, &out.eyes, &out.neck} {
-			switch v {
-			case &out.top:
-				*v -= b2i(y < s.top)
-			case &out.eyes:
-				*v -= b2i(y < s.eyes)
-			default:
-				*v -= b2i(y < s.neck)
-			}
-		}
 	}
 	return out
 }
@@ -193,7 +187,15 @@ var outline = rgb(0x0E0B14)
 
 func (c Color) shades(f float64) colors {
 	m := mix(c.top, c.bottom, f)
-	return colors{'#': mix(m, outline, .88), 'o': mix(m, rgb(0x2A1230), .35), '+': m, '-': c.light, 'y': rgb(0xF2A233), 't': rgb(0x7FCBFF)}
+	if c.Key == "rainbow" {
+		m = rainbow(f)
+	}
+	return colors{'#': mix(m, outline, .88), 'o': mix(m, rgb(0x2A1230), .35), '+': m, '-': c.light, 'y': rgb(0xF2A233), 't': rgb(0x7FCBFF), 'm': rgb(0xC58BF0)}
+}
+
+func rainbow(f float64) color.NRGBA {
+	all := []color.NRGBA{rgb(0xFF6B6B), rgb(0xFFA94D), rgb(0xFFE066), rgb(0x69DB7C), rgb(0x4DABF7), rgb(0x9775FA)}
+	return all[min(int(f*float64(len(all))), len(all)-1)]
 }
 
 // pet draws a pet with its feet in the middle at x, y.
@@ -206,17 +208,7 @@ func (c *canvas) pet(x, y int, l look) {
 		c.egg(x, y, col, l)
 		return
 	}
-	art, ok := sprites[l.Kind]
-	if !ok {
-		art = sprites["cat"]
-	}
-	switch l.Mood {
-	case Asleep:
-		art = sprites[l.Kind+" asleep"]
-	case Sad, Hungry:
-		art = sprites[l.Kind+" sad"]
-	}
-	art = art.smaller(map[Stage]int{Baby: 3, Kid: 2, Teen: 1}[l.Stage])
+	art := artFor(l.Kind, l.Stage, l.Mood)
 
 	// eyes are marked with e, two of them on top of each other
 	grid := make([][]byte, len(art.rows))
@@ -274,7 +266,7 @@ func (c *canvas) pet(x, y int, l look) {
 	}
 	c.shadow(left, y, width)
 	if l.Stage == Legend {
-		c.sparkles(left, top)
+		c.legend(l, x, top+art.neck, top+art.top, y)
 	}
 	for r, row := range grid {
 		sh := col.shades(float64(r) / float64(len(grid)-1))
@@ -284,24 +276,15 @@ func (c *canvas) pet(x, y int, l look) {
 			}
 		}
 	}
+	if l.Stage == Legend && l.Mood != Asleep {
+		c.gem(l, x, top+art.neck)
+	}
 	c.wear(l.Item, x, top+art.top, top+art.eyes, top+art.neck, l.Mood == Asleep)
 }
 
 func (c *canvas) shadow(x, y, w int) {
 	c.shade(x-1, y-1, w+4, 1, rgb(0x141428), .35)
 	c.shade(x+1, y, w+1, 1, rgb(0x141428), .35)
-}
-
-func (c *canvas) sparkles(x, y int) {
-	for _, p := range [][2]int{{-4, 3}, {15, -1}, {-2, -3}, {19, 5}, {-5, 10}} {
-		for _, d := range [][2]int{{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}} {
-			v := rgb(0xFFE27A)
-			if d == [2]int{} {
-				v = rgb(0xFFFFFF)
-			}
-			c.set(x+p[0]+d[0], y+p[1]+d[1], v)
-		}
-	}
 }
 
 func (c *canvas) egg(x, y int, col *Color, l look) {

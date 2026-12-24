@@ -69,6 +69,7 @@
                                 </select>
                                 <p class="help-block">It posts when it hatches and grows up.</p>
                             </div>
+                            {{checkbox "surprises" "pets-surprises" "Also post surprises to catch, when people are chatting (every 3 hours at most, for the pets of the members)" .Pets.Surprises}}
                             {{checkbox "tell_hungry" "pets-hungry" "Also say when it's hungry, once a day at most" .Pets.TellHungry}}
                         </div>
                         <div class="col-lg-6">
@@ -104,6 +105,10 @@
                         coins for clothes, places and furniture in <code>mypet shop</code>. <code>mypet album</code> shows everything
                         somebody found, and <code>pet garden</code> shows all pets together. There are special things around
                         Christmas, Easter and Halloween.
+                        <br>There are games too: <code>mypet fish</code>, <code>mypet dig</code>, <code>mypet trick</code> and
+                        <code>mypet race</code>, a gift every day with <code>mypet daily</code>, <code>mypet quests</code>, and
+                        <code>mypet goals</code> unlocks things that can't be bought. Chatting counts once a minute and up to an
+                        hour a day, so spamming brings nothing.
                         <br>Adopted so far: <b>{{.PetCount}}</b></p>
                     <button type="submit" class="btn btn-success btn-lg btn-block">Save</button>
                 </div>

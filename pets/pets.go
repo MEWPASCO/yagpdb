@@ -88,6 +88,45 @@ CREATE TABLE IF NOT EXISTS pets_things (
 	amount INT NOT NULL,
 	PRIMARY KEY (guild_id, owner_id, key)
 );
+`, `
+ALTER TABLE pets ADD COLUMN IF NOT EXISTS potion TEXT NOT NULL DEFAULT '';
+`, `
+ALTER TABLE pets ADD COLUMN IF NOT EXISTS potion_until TIMESTAMPTZ NOT NULL DEFAULT 'epoch';
+`, `
+ALTER TABLE pets_configs ADD COLUMN IF NOT EXISTS surprises BOOLEAN NOT NULL DEFAULT true;
+`, `
+CREATE TABLE IF NOT EXISTS pets_stable (
+	id BIGSERIAL PRIMARY KEY,
+	guild_id BIGINT NOT NULL,
+	owner_id BIGINT NOT NULL,
+	name TEXT NOT NULL,
+	kind TEXT NOT NULL,
+	color TEXT NOT NULL,
+	item TEXT NOT NULL,
+	food DOUBLE PRECISION NOT NULL,
+	joy DOUBLE PRECISION NOT NULL,
+	growth DOUBLE PRECISION NOT NULL,
+	announced SMALLINT NOT NULL,
+	hungry_told_at TIMESTAMPTZ NOT NULL,
+	born_at TIMESTAMPTZ NOT NULL,
+	updated_at TIMESTAMPTZ NOT NULL,
+	place TEXT NOT NULL,
+	walking BOOLEAN NOT NULL,
+	walk_until TIMESTAMPTZ NOT NULL,
+	potion TEXT NOT NULL,
+	potion_until TIMESTAMPTZ NOT NULL
+);
+`, `
+CREATE INDEX IF NOT EXISTS pets_stable_owner_idx ON pets_stable (guild_id, owner_id);
+`, `
+-- pets that hatched before there were goals
+INSERT INTO pets_things (guild_id, owner_id, key, amount)
+	SELECT guild_id, owner_id, 'had:' || kind, 1 FROM pets WHERE owner_id != 0 AND announced > 0
+	ON CONFLICT DO NOTHING;
+`, `
+INSERT INTO pets_things (guild_id, owner_id, key, amount)
+	SELECT guild_id, owner_id, 'stat:stage', announced FROM pets WHERE owner_id != 0 AND announced > 0
+	ON CONFLICT DO NOTHING;
 `}
 
 const defaultTimezone = "Europe/Berlin"
@@ -105,16 +144,17 @@ type Config struct {
 	Timezone   string `schema:"timezone" valid:",1,64"`
 	Pictures   string `schema:"pictures" valid:",0,3000"` // own pictures, one link per stage
 	Place      string `schema:"place" valid:",1,20"`
+	Surprises  bool   `schema:"surprises"` // things to catch in the channel
 }
 
 func defaultConfig() *Config {
-	return &Config{Name: "Avi", Kind: "wolf", Color: "purple", TellHungry: true, Messages: 100, Timezone: defaultTimezone, Place: "garden"}
+	return &Config{Name: "Avi", Kind: "wolf", Color: "purple", TellHungry: true, Messages: 100, Timezone: defaultTimezone, Place: "garden", Surprises: true}
 }
 
-const configColumns = "enabled, personal, name, kind, color, item, channel_id, tell_hungry, messages, timezone, pictures, place"
+const configColumns = "enabled, personal, name, kind, color, item, channel_id, tell_hungry, messages, timezone, pictures, place, surprises"
 
 func (c *Config) fields() []any {
-	return []any{&c.Enabled, &c.Personal, &c.Name, &c.Kind, &c.Color, &c.Item, &c.Channel, &c.TellHungry, &c.Messages, &c.Timezone, &c.Pictures, &c.Place}
+	return []any{&c.Enabled, &c.Personal, &c.Name, &c.Kind, &c.Color, &c.Item, &c.Channel, &c.TellHungry, &c.Messages, &c.Timezone, &c.Pictures, &c.Place, &c.Surprises}
 }
 
 func GetConfig(guildID int64) (*Config, error) {
@@ -128,9 +168,9 @@ func GetConfig(guildID int64) (*Config, error) {
 
 func (c *Config) Save(guildID int64) error {
 	_, err := common.PQ.Exec(`INSERT INTO pets_configs (guild_id, `+configColumns+`)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
 		ON CONFLICT (guild_id) DO UPDATE SET enabled = $2, personal = $3, name = $4, kind = $5, color = $6, item = $7,
-			channel_id = $8, tell_hungry = $9, messages = $10, timezone = $11, pictures = $12, place = $13`,
+			channel_id = $8, tell_hungry = $9, messages = $10, timezone = $11, pictures = $12, place = $13, surprises = $14`,
 		append([]any{guildID}, c.fields()...)...)
 	return err
 }
@@ -205,11 +245,15 @@ type Pet struct {
 	Walking      bool
 	WalkUntil    time.Time // of the last walk
 
-	homeNews string // what just happened on its own, not saved
+	Potion      string
+	PotionUntil time.Time
+
+	homeNews          string // what just happened on its own, not saved
+	stunt, stuntPlace string // the trick it shows right now, not saved
 }
 
 func newPet(ownerID int64, name, kind, color string, now time.Time) *Pet {
-	return &Pet{OwnerID: ownerID, Name: name, Kind: kind, Color: color, Food: 80, Joy: 80, HungryToldAt: time.Unix(0, 0), BornAt: now, UpdatedAt: now, Place: "garden", WalkUntil: time.Unix(0, 0)}
+	return &Pet{OwnerID: ownerID, Name: name, Kind: kind, Color: color, Food: 80, Joy: 80, HungryToldAt: time.Unix(0, 0), BornAt: now, UpdatedAt: now, Place: "garden", WalkUntil: time.Unix(0, 0), PotionUntil: time.Unix(0, 0)}
 }
 
 // stageHours returns how many good hours a stage starts at.
@@ -287,6 +331,15 @@ func (p *Pet) look(mood Mood, now time.Time, mine things) look {
 	if it := placeByKey(p.Place); it != nil && (p.OwnerID == 0 || p.owns(it, placeKey, mine)) {
 		l.Place = it.Key
 	}
+	if now.Before(p.PotionUntil) && l.Stage != Egg {
+		l.Effect = p.Potion
+	}
+	if p.stunt != "" {
+		l.Effect = p.stunt
+	}
+	if p.stuntPlace != "" {
+		l.Place = p.stuntPlace
+	}
 	return l
 }
 
@@ -321,10 +374,10 @@ func cleanName(s string) (string, bool) {
 
 // Database
 
-const petColumns = "owner_id, name, kind, color, item, food, joy, growth, announced, hungry_told_at, born_at, updated_at, place, walking, walk_until"
+const petColumns = "owner_id, name, kind, color, item, food, joy, growth, announced, hungry_told_at, born_at, updated_at, place, walking, walk_until, potion, potion_until"
 
 func (p *Pet) fields() []any {
-	return []any{&p.OwnerID, &p.Name, &p.Kind, &p.Color, &p.Item, &p.Food, &p.Joy, &p.Growth, &p.Announced, &p.HungryToldAt, &p.BornAt, &p.UpdatedAt, &p.Place, &p.Walking, &p.WalkUntil}
+	return []any{&p.OwnerID, &p.Name, &p.Kind, &p.Color, &p.Item, &p.Food, &p.Joy, &p.Growth, &p.Announced, &p.HungryToldAt, &p.BornAt, &p.UpdatedAt, &p.Place, &p.Walking, &p.WalkUntil, &p.Potion, &p.PotionUntil}
 }
 
 type execer interface {
@@ -333,7 +386,7 @@ type execer interface {
 
 // insert returns false if there was a pet already.
 func (p *Pet) insert(db execer, guildID int64) (bool, error) {
-	res, err := db.Exec("INSERT INTO pets (guild_id, "+petColumns+") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16) ON CONFLICT DO NOTHING",
+	res, err := db.Exec("INSERT INTO pets (guild_id, "+petColumns+") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18) ON CONFLICT DO NOTHING",
 		append([]any{guildID}, p.fields()...)...)
 	if err != nil {
 		return false, err
@@ -378,7 +431,7 @@ func withPet(guildID, ownerID int64, conf *Config, now time.Time, f func(tx *sql
 		}
 		_, err = tx.Exec(`UPDATE pets SET name = $3, kind = $4, color = $5, item = $6, food = $7, joy = $8, growth = $9,
 			announced = $10, hungry_told_at = $11, born_at = $12, updated_at = $13,
-			place = $14, walking = $15, walk_until = $16 WHERE guild_id = $1 AND owner_id = $2`,
+			place = $14, walking = $15, walk_until = $16, potion = $17, potion_until = $18 WHERE guild_id = $1 AND owner_id = $2`,
 			append([]any{guildID}, p.fields()...)...)
 		return err
 	})
@@ -396,6 +449,9 @@ func (p *Pet) surprises(tx *sql.Tx, guildID int64, now time.Time, conf *Config) 
 	}
 	if p.Stage() == Egg || p.Announced != Egg {
 		return nil
+	}
+	if _, err := once(tx, guildID, p.OwnerID, hadKey+p.Kind); err != nil {
+		return err
 	}
 	mine, err := getThings(tx, guildID, p.OwnerID)
 	if err != nil || mine[luckyEgg] > 0 {

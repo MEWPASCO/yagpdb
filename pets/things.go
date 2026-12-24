@@ -55,6 +55,7 @@ type Item struct {
 	Stage     Stage // from this one on it's free, if there is no price
 	Price     int
 	Season    season // only sold then
+	Goal      string // reached with a goal, can't be bought
 }
 
 var items = []Item{
@@ -70,6 +71,13 @@ var items = []Item{
 	{Key: "santa", Name: "Santa hat", Price: 60, Season: christmas},
 	{Key: "witch", Name: "Witch hat", Price: 60, Season: halloween},
 	{Key: "ears", Name: "Bunny ears", Price: 60, Season: easter},
+	{Key: "chef", Name: "Chef hat", Goal: "chef"},
+	{Key: "cap", Name: "Cap", Goal: "player"},
+	{Key: "phones", Name: "Headphones", Goal: "student"},
+	{Key: "star", Name: "Star", Goal: "superstar"},
+	{Key: "medal", Name: "Medal", Goal: "champion"},
+	{Key: "antenna", Name: "Alien antennas", Goal: "starcatcher"},
+	{Key: "laurel", Name: "Laurel wreath", Goal: "guardian"},
 }
 
 var places = []Item{
@@ -80,6 +88,10 @@ var places = []Item{
 	{Key: "space", Name: "Moon", Price: 400},
 	{Key: "market", Name: "Christmas market", Price: 100, Season: christmas},
 	{Key: "graveyard", Name: "Haunted hill", Price: 100, Season: halloween},
+	{Key: "cave", Name: "Crystal cave", Goal: "caver"},
+	{Key: "underwater", Name: "Under the sea", Goal: "diver"},
+	{Key: "stage", Name: "Stage", Goal: "superstar"},
+	{Key: "clouds", Name: "Castle in the clouds", Goal: "myth"},
 }
 
 var furniture = []Item{
@@ -110,30 +122,34 @@ type Find struct {
 	Key, Emoji, Name string
 	weight           int
 	Season           season
+	Legend           bool // only a legend finds it
 }
 
 var finds = []Find{
-	{"stick", "🪵", "a really good stick", 10, always},
-	{"leaf", "🍁", "a colorful leaf", 10, always},
-	{"feather", "🪶", "a feather", 10, always},
-	{"mushroom", "🍄", "a red mushroom", 10, always},
-	{"acorn", "🌰", "a chestnut", 10, always},
-	{"sock", "🧦", "somebody's left sock", 8, always},
-	{"shell", "🐚", "a shell", 8, always},
-	{"stone", "🪨", "a stone that looks like a potato", 8, always},
-	{"yarn", "🧶", "a ball of yarn", 6, always},
-	{"clover", "🍀", "a four-leaf clover", 4, always},
-	{"key", "🗝️", "an old key", 4, always},
-	{"teddy", "🧸", "a lost teddy", 3, always},
-	{"map", "🗺️", "a treasure map", 2, always},
-	{"gem", "💎", "a real gem", 1, always},
-	{"star", "⭐", "a fallen star", 1, always},
-	{"candycane", "🍬", "a candy cane", 12, christmas},
-	{"snowman", "⛄", "a tiny snowman", 5, christmas},
-	{"candy", "🍭", "a bag full of candy", 12, halloween},
-	{"spider", "🕸️", "a perfect spider web", 5, halloween},
-	{"egg", "🥚", "a painted egg", 12, easter},
-	{"chick", "🐥", "a very small friend", 5, easter},
+	{"stick", "🪵", "a really good stick", 10, always, false},
+	{"leaf", "🍁", "a colorful leaf", 10, always, false},
+	{"feather", "🪶", "a feather", 10, always, false},
+	{"mushroom", "🍄", "a red mushroom", 10, always, false},
+	{"acorn", "🌰", "a chestnut", 10, always, false},
+	{"sock", "🧦", "somebody's left sock", 8, always, false},
+	{"shell", "🐚", "a shell", 8, always, false},
+	{"stone", "🪨", "a stone that looks like a potato", 8, always, false},
+	{"yarn", "🧶", "a ball of yarn", 6, always, false},
+	{"clover", "🍀", "a four-leaf clover", 4, always, false},
+	{"key", "🗝️", "an old key", 4, always, false},
+	{"teddy", "🧸", "a lost teddy", 3, always, false},
+	{"map", "🗺️", "a treasure map", 2, always, false},
+	{"gem", "💎", "a real gem", 1, always, false},
+	{"star", "⭐", "a fallen star", 1, always, false},
+	{"candycane", "🍬", "a candy cane", 12, christmas, false},
+	{"snowman", "⛄", "a tiny snowman", 5, christmas, false},
+	{"candy", "🍭", "a bag full of candy", 12, halloween, false},
+	{"spider", "🕸️", "a perfect spider web", 5, halloween, false},
+	{"egg", "🥚", "a painted egg", 12, easter, false},
+	{"chick", "🐥", "a very small friend", 5, easter, false},
+	{"phoenix", "🔥", "a phoenix feather that never burns out", 7, always, true},
+	{"moonshard", "🌙", "a piece of the moon", 7, always, true},
+	{"pearl", "🔮", "a dragon pearl", 6, always, true},
 }
 
 // What the members own. It belongs to the member and stays, even without a pet.
@@ -197,7 +213,7 @@ func (p *Pet) owns(it *Item, prefix string, mine things) bool {
 	if p.OwnerID == 0 { // the staff picks what it wears
 		return p.Stage() >= it.Stage
 	}
-	if it.Price > 0 {
+	if it.Price > 0 || it.Goal != "" {
 		return mine[prefix+it.Key] > 0
 	}
 	return p.Stage() >= it.Stage
@@ -229,7 +245,7 @@ type offer struct {
 var shelves = []struct {
 	name, prefix string
 	list         []Item
-}{{"Clothes", itemKey, items}, {"Places", placeKey, places}, {"For the room", roomKey, furniture}}
+}{{"Clothes", itemKey, items}, {"Places", placeKey, places}, {"For the room", roomKey, furniture}, {"Potions, for one hour", potionKey, potions}}
 
 func offers(s season) []offer {
 	var out []offer
@@ -276,7 +292,11 @@ func shopCard(userID int64, mine things, s season, news string) *card {
 		if o.Season != always {
 			line += "\u2002(only for a short time)"
 		}
-		if mine[o.prefix+o.Key] > 0 {
+		have := mine[o.prefix+o.Key]
+		if have > 0 && o.prefix == potionKey {
+			line += fmt.Sprintf("\u2002(you have %d)", have)
+		}
+		if have > 0 && o.prefix != potionKey {
 			line = o.Name + "\u2002✅"
 		} else {
 			options = append(options, discordgo.SelectMenuOption{Label: o.Name, Value: o.Key, Description: fmt.Sprintf("%d coins", o.Price)})
@@ -284,7 +304,7 @@ func shopCard(userID int64, mine things, s season, news string) *card {
 		lines = append(lines, line)
 	}
 	flush()
-	rows = append(rows, "-# You get coins for looking after pets, for visits and from walks.")
+	rows = append(rows, "-# You get coins for looking after pets, for visits and from walks, games, quests and the daily gift.")
 	c := &card{Embed: &discordgo.MessageEmbed{Title: "🛍️\u2002Pet shop", Description: strings.Join(rows, commands.RowGap)}, Buttons: []discordgo.TopLevelComponent{}}
 	if len(options) > 0 {
 		c.Buttons = append(c.Buttons, discordgo.ActionsRow{Components: []discordgo.InteractiveComponent{
@@ -330,7 +350,7 @@ func buy(guildID, userID int64, key string, now time.Time) (string, error) {
 		if err != nil {
 			return err
 		}
-		if mine[o.prefix+o.Key] > 0 {
+		if mine[o.prefix+o.Key] > 0 && o.prefix != potionKey {
 			return refusal("You already have that: " + o.Name + ".")
 		}
 		ok, err := pay(tx, guildID, userID, o.Price)
@@ -347,6 +367,8 @@ func buy(guildID, userID int64, key string, now time.Time) (string, error) {
 		case placeKey:
 			p.Place = o.Key
 			news = "**" + p.Name + "** moved right in: " + o.Name + "."
+		case potionKey:
+			news = "You have a **" + o.Name + "** now. Drink it with `mypet potion " + o.Key + "`."
 		default:
 			news = o.Name + " is in the room now."
 			if p.Place != "room" {
@@ -370,6 +392,8 @@ func buy(guildID, userID int64, key string, now time.Time) (string, error) {
 const (
 	walkTime = time.Hour
 	walkRest = 2 * time.Hour // before the next one
+
+	legendCoins = 15 // more from every walk
 )
 
 func (p *Pet) away() refusal {
@@ -402,13 +426,13 @@ type loot struct {
 }
 
 // findThings decides what a walk brings.
-func findThings(r *rand.Rand, mine things, s season) loot {
+func findThings(r *rand.Rand, mine things, s season, legend bool) loot {
 	l := loot{coins: 10 + r.Intn(16)}
 	switch n := r.Intn(100); {
 	case n < 4: // a special color
 		var left []*Color
 		for i := range furColors {
-			if c := &furColors[i]; c.Special && mine[colorKey+c.Key] == 0 && (c.Season == always || c.Season == s) {
+			if c := &furColors[i]; c.Special && c.Goal == "" && mine[colorKey+c.Key] == 0 && (c.Season == always || c.Season == s) {
 				left = append(left, c)
 			}
 		}
@@ -430,23 +454,24 @@ func findThings(r *rand.Rand, mine things, s season) loot {
 	case n >= 70:
 		return l
 	}
+	l.find = pickFind(r, s, legend)
+	return l
+}
+
+func pickFind(r *rand.Rand, s season, legend bool) *Find {
+	var out *Find
 	total := 0
-	for _, f := range finds {
-		if f.Season == always || f.Season == s {
-			total += f.weight
-		}
-	}
-	n := r.Intn(total)
-	for i, f := range finds {
-		if f.Season != always && f.Season != s {
+	for i := range finds {
+		f := &finds[i]
+		if f.Season != always && f.Season != s || f.Legend && !legend {
 			continue
 		}
-		if n -= f.weight; n < 0 {
-			l.find = &finds[i]
-			break
+		total += f.weight
+		if r.Intn(total) < f.weight {
+			out = f
 		}
 	}
-	return l
+	return out
 }
 
 func (l loot) text(p *Pet, isNew bool) string {
@@ -458,6 +483,9 @@ func (l loot) text(p *Pet, isNew bool) string {
 		return text + "\n🎁 And a present: **" + l.offer.Name + "**!"
 	case l.find != nil:
 		text += "\n" + l.find.Emoji + " And found " + l.find.Name + "."
+		if l.find.Legend {
+			text += " Only a legend can find that!"
+		}
 		if isNew {
 			text += " **New in your album!**"
 		}
@@ -472,7 +500,10 @@ func (p *Pet) comeHome(tx *sql.Tx, guildID int64, s season) error {
 	if err != nil {
 		return err
 	}
-	l := findThings(rand.New(rand.NewSource(rand.Int63())), mine, s)
+	l := findThings(rand.New(rand.NewSource(rand.Int63())), mine, s, p.Stage() == Legend)
+	if p.Stage() == Legend { // legends know the good places
+		l.coins += legendCoins
+	}
 	key := ""
 	switch {
 	case l.color != nil:
@@ -487,7 +518,7 @@ func (p *Pet) comeHome(tx *sql.Tx, guildID int64, s season) error {
 			return err
 		}
 	}
-	if err := addThing(tx, guildID, p.OwnerID, coinsKey, l.coins); err != nil {
+	if err := earn(tx, guildID, p.OwnerID, l.coins); err != nil {
 		return err
 	}
 	p.Walking = false
@@ -511,7 +542,7 @@ func startWalk(guildID, ownerID, userID int64, now time.Time) (*card, error) {
 	if err != nil {
 		return nil, err
 	}
-	return showOwn(guildID, p, conf, now, "**"+p.Name+"** is off for a walk. Who knows what it brings home?")
+	return showOwn(guildID, p, conf, now, join("**"+p.Name+"** is off for a walk. Who knows what it brings home?", did(guildID, userID, now.In(conf.location()), "walk")))
 }
 
 // A lucky egg: the first pet of a member can hatch in a special color, and in a season it always does.
@@ -529,7 +560,7 @@ func rollEgg(r *rand.Rand, s season) *Color {
 	}
 	var all []*Color
 	for i := range furColors {
-		if c := &furColors[i]; c.Special && c.Season == always {
+		if c := &furColors[i]; c.Special && c.Season == always && c.Goal == "" {
 			all = append(all, c)
 		}
 	}
@@ -602,7 +633,7 @@ func visit(guildID, userID, hostID int64, now time.Time) (*card, error) {
 	}
 	nice := func(tx *sql.Tx, p *Pet) error {
 		p.Joy = min(p.Joy+visitJoy, 100)
-		return addThing(tx, guildID, p.OwnerID, coinsKey, visitCoins)
+		return earn(tx, guildID, p.OwnerID, visitCoins)
 	}
 	host, err := load(hostID, nice)
 	if err == nil {
@@ -629,6 +660,9 @@ func visit(guildID, userID, hostID int64, now time.Time) (*card, error) {
 	}
 	text := strings.NewReplacer("{a}", guest.Name, "{b}", host.Name).Replace(visitTexts[rand.Intn(len(visitTexts))])
 	rows := []string{text, "**Both got:** " + coins(visitCoins), "**Owners:** " + mention(userID) + " and " + mention(hostID)}
+	if news := did(guildID, userID, local, "visit"); news != "" {
+		rows = append(rows, news)
+	}
 	return &card{
 		Embed: &discordgo.MessageEmbed{
 			Title:       "💞\u2002" + guest.Name + " visits " + host.Name,
@@ -644,7 +678,7 @@ func visit(guildID, userID, hostID int64, now time.Time) (*card, error) {
 func album(mine things, name string) *discordgo.MessageEmbed {
 	count := func(list []Item, prefix string) (have, all int) {
 		for _, it := range list {
-			if it.Price > 0 {
+			if it.Price > 0 || it.Goal != "" {
 				all++
 				have += b2i(mine[prefix+it.Key] > 0)
 			}
@@ -681,10 +715,30 @@ func album(mine things, name string) *discordgo.MessageEmbed {
 	if len(names) > 0 {
 		rare += "\n" + strings.Join(names, ", ")
 	}
+	var caught []string
+	for _, f := range fishes {
+		if n := mine[fishKey+f.Key]; n > 0 && !f.junk {
+			name := strings.ToUpper(f.Key[:1]) + f.Key[1:]
+			if n > 1 {
+				name += fmt.Sprintf(" ×%d", n)
+			}
+			caught = append(caught, name)
+		}
+	}
+	fish := line("Fish", len(caught), len(fishes)-1)
+	if len(caught) > 0 {
+		fish += "\n" + strings.Join(caught, ", ")
+	}
+	rare = fish + commands.RowGap + rare
+	reachedGoals := 0
+	for _, g := range goals {
+		reachedGoals += b2i(mine[goalKey+g.Key] > 0)
+	}
 	a, b := count(items, itemKey)
 	c, d := count(places, placeKey)
 	e, f := count(furniture, roomKey)
-	rows = append(rows, rare, strings.Join([]string{line("Clothes", a, b), line("Places", c, d), line("Furniture", e, f)}, "\n"),
+	rows = append(rows, rare, strings.Join([]string{line("Clothes", a, b), line("Places", c, d), line("Furniture", e, f),
+		line("Tricks", mine.stat("tricks"), len(tricks)), line("Animals", mine.stat("kinds"), len(kinds)), line("Goals", reachedGoals, len(goals))}, "\n"),
 		"**Coins:** "+coins(mine[coinsKey]))
 	return reply("📖\u2002Album of "+name, strings.Join(rows, commands.RowGap))
 }

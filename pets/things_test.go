@@ -73,12 +73,29 @@ func TestCatalog(t *testing.T) {
 			if want := map[string]int{" asleep": 0}; pose != " asleep" && strings.Count(strings.Join(s.rows, ""), "e") != 4 {
 				t.Errorf("%s%s: needs four eye pixels %v", k.Key, pose, want)
 			}
-			for n := range 4 {
-				small := s.smaller(n)
-				if pose != " asleep" && !strings.Contains(small.rows[small.eyes], "e") {
-					t.Errorf("%s%s at size %d lost its eyes", k.Key, pose, n)
+		}
+		seen := map[string]Stage{}
+		for st := Baby; st <= Adult; st++ {
+			for _, m := range []Mood{Fine, Sad, Asleep} {
+				s := artFor(k.Key, st, m)
+				if m != Asleep && strings.Count(strings.Join(s.rows, ""), "e") != 4 {
+					t.Errorf("%s %s lost its eyes", k.Key, st)
+				}
+				for _, r := range s.rows {
+					if len(r) != len(s.rows[0]) {
+						t.Errorf("%s %s: uneven rows", k.Key, st)
+					}
+				}
+				if m == Fine {
+					if other, ok := seen[strings.Join(s.rows, "\n")]; ok {
+						t.Errorf("%s looks the same as %s and %s", k.Key, other, st)
+					}
+					seen[strings.Join(s.rows, "\n")] = st
 				}
 			}
+		}
+		if _, ok := legends[k.Key]; !ok {
+			t.Errorf("no legend for %s", k.Key)
 		}
 	}
 	if len(items)+1 > 25 || len(furColors) > 25 || len(offers(christmas)) > 25 {
@@ -133,7 +150,7 @@ func TestFinds(t *testing.T) {
 	rare, gifts, found, sum := 0, 0, map[string]int{}, 0
 	const n = 20000
 	for range n {
-		l := findThings(r, nil, always)
+		l := findThings(r, nil, always, false)
 		sum += l.coins
 		switch {
 		case l.color != nil:
@@ -154,9 +171,19 @@ func TestFinds(t *testing.T) {
 		t.Fatalf("rare %d, gifts %d, coins %d", rare, gifts, sum/n)
 	}
 	for _, f := range finds {
-		if f.Season == always && found[f.Key] == 0 {
+		if f.Legend && found[f.Key] > 0 {
+			t.Errorf("only for legends: %s", f.Key)
+		}
+		if f.Season == always && !f.Legend && found[f.Key] == 0 {
 			t.Errorf("never found: %s", f.Key)
 		}
+	}
+	seen := map[string]bool{}
+	for range 2000 {
+		seen[pickFind(r, always, true).Key] = true
+	}
+	if !seen["phoenix"] || !seen["moonshard"] || !seen["pearl"] || !seen["stick"] {
+		t.Error("a legend didn't find everything", seen)
 	}
 	// somebody with everything still gets something
 	all := things{}
@@ -167,7 +194,7 @@ func TestFinds(t *testing.T) {
 		all[o.prefix+o.Key] = 1
 	}
 	for range 2000 {
-		if l := findThings(r, all, christmas); l.color != nil || l.offer != nil || l.coins == 0 {
+		if l := findThings(r, all, christmas, false); l.color != nil || l.offer != nil || l.coins == 0 {
 			t.Fatal("got something twice")
 		}
 	}
@@ -198,14 +225,15 @@ func TestShop(t *testing.T) {
 	for _, o := range offers(always) {
 		all[o.prefix+o.Key] = 1
 	}
-	if c := shopCard(5, all, always, ""); len(c.Buttons) != 0 {
-		t.Error("an empty menu isn't allowed")
+	menu = shopCard(5, all, always, "").Buttons[0].(discordgo.ActionsRow).Components[0].(discordgo.SelectMenu)
+	if len(menu.Options) != len(potions) {
+		t.Error("only potions can be bought again")
 	}
 }
 
 func TestAlbum(t *testing.T) {
 	text := album(things{findKey + "gem": 2, findKey + "key": 1, colorKey + "ocean": 1}, "Kim").Description
-	for _, want := range []string{"2 of 21", "A real gem ×2", "An old key", "Ocean", "**Rare colors:** 1 of 6"} {
+	for _, want := range []string{"2 of 24", "A real gem ×2", "An old key", "Ocean", "**Rare colors:** 1 of 14"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("missing %q in\n%s", want, text)
 		}

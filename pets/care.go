@@ -82,12 +82,13 @@ func unlock(key string) { common.RedisPool.Do(radix.Cmd(nil, "DEL", key)) }
 
 // care does something nice with a pet and returns what happened. A refusal says why it didn't work.
 func care(guildID, ownerID, userID int64, a *action, conf *Config, now time.Time) (*Pet, string, error) {
-	text := ""
+	text, full := "", false
 	p, err := withPet(guildID, ownerID, conf, now, func(tx *sql.Tx, p *Pet) error {
 		if p.Walking {
 			return p.away()
 		}
 		if err := p.wants(a); err != nil {
+			full = true
 			return err
 		}
 		key := cooldownKey(guildID, ownerID, userID, a)
@@ -100,7 +101,7 @@ func care(guildID, ownerID, userID int64, a *action, conf *Config, now time.Time
 		}
 		err = addVisit(tx, guildID, ownerID, userID)
 		if err == nil && conf.Personal {
-			err = addThing(tx, guildID, userID, coinsKey, a.coins)
+			err = earn(tx, guildID, userID, a.coins)
 		}
 		if err != nil {
 			unlock(key)
@@ -112,7 +113,25 @@ func care(guildID, ownerID, userID int64, a *action, conf *Config, now time.Time
 		}
 		return nil
 	})
-	return p, text, err
+	if !conf.Personal || err != nil && !full {
+		return p, text, err
+	}
+	local := now.In(conf.location())
+	if full {
+		if news := did(guildID, userID, local, "full"); news != "" {
+			err = refusal(err.Error() + "\n\n" + news)
+		}
+		return p, text, err
+	}
+	stats := []string{a.Key}
+	switch ownerID {
+	case 0:
+		stats = append(stats, "server")
+	case userID:
+	default:
+		stats = append(stats, "help")
+	}
+	return p, join(text, did(guildID, userID, local, stats...)), nil
 }
 
 func (p *Pet) wants(a *action) error {
@@ -190,6 +209,14 @@ type card struct {
 	Embed   *discordgo.MessageEmbed
 	Buttons []discordgo.TopLevelComponent
 	Picture []byte // nil if the embed links to an own picture
+	file    string // the name of the picture, "" = pictureName
+}
+
+func (c *card) fileName() string {
+	if c.file != "" {
+		return c.file
+	}
+	return pictureName
 }
 
 const pictureName = "pet.png"
@@ -209,6 +236,9 @@ func show(guildID int64, p *Pet, conf *Config, now time.Time, news string) (*car
 		title = k.Emoji + "\u2002" + p.Name
 	}
 	var rows []string
+	if t := mine.title(); t != "" && stage != Egg {
+		rows = append(rows, "-# "+t)
+	}
 	if stage == Egg {
 		title = "🥚\u2002" + p.Name
 		if news == "" {
@@ -233,10 +263,15 @@ func show(guildID int64, p *Pet, conf *Config, now time.Time, news string) (*car
 				mood = Happy
 			}
 		}
-		rows = append(rows, news, "**Food:** "+bar(p.Food)+"\n**Mood:** "+bar(p.Joy))
-		if p.Walking {
-			rows[0] += fmt.Sprintf("\n**Back:** <t:%d:R>", p.WalkUntil.Unix())
+		if now.Before(p.PotionUntil) && p.Potion != "" {
+			if it := potionByKey(p.Potion); it != nil {
+				news += fmt.Sprintf("\n-# %s, wears off <t:%d:R>", it.Name, p.PotionUntil.Unix())
+			}
 		}
+		if p.Walking {
+			news += fmt.Sprintf("\n**Back:** <t:%d:R>", p.WalkUntil.Unix())
+		}
+		rows = append(rows, news, "**Food:** "+bar(p.Food)+"\n**Mood:** "+bar(p.Joy))
 		age := "**Stage:** " + stage.String()
 		switch {
 		case stage == Legend:
@@ -320,7 +355,14 @@ func buttons(p *Pet) []discordgo.TopLevelComponent {
 		}
 		row.Components = append(row.Components, button("Shop", "🛍️", buttonPrefix+"shop:"+discordgo.StrID(p.OwnerID)))
 	}
-	return []discordgo.TopLevelComponent{row}
+	if p.OwnerID == 0 || p.Walking {
+		return []discordgo.TopLevelComponent{row}
+	}
+	more := discordgo.ActionsRow{}
+	for _, b := range [][3]string{{"Fish", "🎣", "fish"}, {"Dig", "⛏️", "dig"}, {"Train", "🎓", "train"}, {"Quests", "📜", "quests"}, {"Goals", "🏆", "goals"}} {
+		more.Components = append(more.Components, button(b[0], b[1], buttonPrefix+b[2]+":"+discordgo.StrID(p.OwnerID)))
+	}
+	return []discordgo.TopLevelComponent{row, more}
 }
 
 // noticeGrowth marks a new stage as told and returns the news about it.
@@ -339,6 +381,9 @@ func (p *Pet) noticeGrowth() string {
 		return fmt.Sprintf("🎉 The egg hatched! Say hello to **%s**, a tiny %s.", p.Name, kind)
 	}
 	text := fmt.Sprintf("🎉 **%s** grew up: %s!", p.Name, s)
+	if s == Legend && p.OwnerID != 0 {
+		text = fmt.Sprintf("👑 **%s is a LEGEND now!** It got wings and a gem, brings more coins home, finds things nobody else can find, and can bless the pets of friends: `mypet bless @friend`.", p.Name)
+	}
 	for _, it := range items {
 		if it.Stage == s && it.Price == 0 {
 			text += " There's something new to wear: " + strings.ToLower(it.Name) + "."

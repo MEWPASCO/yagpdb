@@ -53,6 +53,14 @@ func (c *canvas) place(l look) {
 		c.graveyard()
 	case "market":
 		c.market(t)
+	case "underwater":
+		c.underwater()
+	case "cave":
+		c.cave()
+	case "stage":
+		c.stage()
+	case "clouds":
+		c.cloudCastle(t)
 	default:
 		c.garden(t, l.Season, false)
 	}
@@ -613,6 +621,13 @@ var clothes = map[string]wearable{
 	"halo":    {onHead, -3, -5, ".yyyyy.\ny.....y\n.yyyyy.", colors{'y': rgb(0xFFE27A)}},
 	"santa":   {onHead, -4, -5, "...rrr...\n..rrrrr..\n.rrrrrrr.\n.rrrrrrww\nwwwwwwwww", colors{'r': rgb(0xD23A48), 'w': rgb(0xFFFFFF)}},
 	"witch":   {onHead, -5, -7, "......kk...\n.....kk....\n....kkk....\n....kkkk...\n...kkkkk...\n...ooyoo...\nkkkkkkkkkkk", colors{'k': rgb(0x2E2440), 'o': rgb(0xF28A2E), 'y': rgb(0xFFE066)}},
+	"chef":    {onHead, -4, -5, ".www.www.\nwwwwwwwww\nwwwwwwwww\n.wwwwwww.\n.sssssss.", colors{'w': rgb(0xFFFFFF), 's': rgb(0xC9D2E0)}},
+	"cap":     {onHead, -4, -2, "..rrrrr..\n.rrrwrrr.\nrrrrrrrrrbbb", colors{'r': rgb(0x4E86C6), 'w': rgb(0xFFFFFF), 'b': rgb(0x35639A)}},
+	"phones":  {onHead, -6, -1, "..kkkkkkkkk..\n.k.........k.\nkk.........kk\nrr.........rr\nrr.........rr\nrr.........rr", colors{'k': rgb(0x2A2636), 'r': rgb(0xF0587C)}},
+	"antenna": {onHead, -4, -5, "gg.....gg\ngg.....gg\n.k.....k.\n..k...k..\n..kkkkk..", colors{'g': rgb(0x8CF05A), 'k': rgb(0x3E7A42)}},
+	"medal":   {onNeck, -2, -1, "b...r\n.b.r.\n.yyy.\n.yYy.\n.yyy.", colors{'b': rgb(0x4E86C6), 'r': rgb(0xD2505C), 'y': rgb(0xFFCB3D), 'Y': rgb(0xFFF3B0)}},
+	"laurel":  {onHead, -5, -2, "g..g...g..g\nGg.gG.Gg.gG\n.GgGgyGgGg.", colors{'g': rgb(0x7CD06A), 'G': rgb(0x3F8F4A), 'y': rgb(0xFFCB3D)}},
+	"star":    {onHead, -3, -5, "...y...\n...y...\nyyyyyyy\n.yyyyy.\n..yyy..\n.yy.yy.", colors{'y': rgb(0xFFE066)}},
 	"ears":    {onHead, -3, -5, "ww...ww\nwp...pw\nwp...pw\nwp...pw\nbbbbbbb", colors{'w': rgb(0xFFFFFF), 'p': rgb(0xFFB0C8), 'b': rgb(0x8FD0B0)}},
 }
 

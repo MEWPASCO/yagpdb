@@ -55,7 +55,7 @@ func handleMessage(evt *eventsystem.EventData) {
 		logger.WithError(err).WithField("guild", m.GuildID).Error("pets: failed loading settings")
 		return
 	}
-	if !conf.Enabled {
+	if !conf.Enabled && !conf.Personal {
 		return
 	}
 
@@ -64,6 +64,18 @@ func handleMessage(evt *eventsystem.EventData) {
 		return
 	}
 	now := time.Now()
+	if conf.Personal {
+		err := wasActive(m.GuildID, m.Author.ID, now.In(conf.location()))
+		if err == nil {
+			err = maybeSurprise(m.GuildID, conf)
+		}
+		if err != nil {
+			logger.WithError(err).WithField("guild", m.GuildID).Error("pets: failed counting activity")
+		}
+	}
+	if !conf.Enabled {
+		return
+	}
 	first, err := common.TryLockRedisKey("pets_day:"+who+":"+now.In(conf.location()).Format(time.DateOnly), 24*60*60)
 	if err == nil {
 		_, err = withPet(m.GuildID, 0, conf, now, func(_ *sql.Tx, p *Pet) error {
@@ -166,14 +178,23 @@ func lookAfter(guildID int64, now time.Time) error {
 func (c *card) message() *discordgo.MessageSend {
 	m := &discordgo.MessageSend{Embeds: []*discordgo.MessageEmbed{c.Embed}, Components: c.Buttons}
 	if c.Picture != nil {
-		m.Files = []*discordgo.File{{Name: pictureName, ContentType: "image/png", Reader: bytes.NewReader(c.Picture)}}
+		m.Files = []*discordgo.File{{Name: c.fileName(), ContentType: c.contentType(), Reader: bytes.NewReader(c.Picture)}}
 	}
 	return m
 }
 
+func (c *card) contentType() string {
+	if strings.HasSuffix(c.file, ".gif") {
+		return "image/gif"
+	}
+	return "image/png"
+}
+
 // Buttons
 
-// parseButton knows the keys of the actions and walk, shop and buy.
+var moreButtons = map[string]bool{"walk": true, "shop": true, "buy": true, "fish": true, "dig": true, "train": true, "quests": true, "goals": true, "title": true, "race": true, "catch": true}
+
+// parseButton knows the keys of the actions, moreButtons and the nine spots dig0 to dig8.
 func parseButton(id string) (key string, ownerID int64, ok bool) {
 	rest, ok := strings.CutPrefix(id, buttonPrefix)
 	if !ok {
@@ -181,8 +202,15 @@ func parseButton(id string) (key string, ownerID int64, ok bool) {
 	}
 	key, owner, _ := strings.Cut(rest, ":")
 	ownerID, err := strconv.ParseInt(owner, 10, 64)
-	known := actionByKey(key) != nil || key == "walk" || key == "shop" || key == "buy"
+	known := actionByKey(key) != nil || moreButtons[key] || digSpot(key) >= 0
 	return key, ownerID, err == nil && known
+}
+
+func digSpot(key string) int {
+	if n, ok := strings.CutPrefix(key, "dig"); ok && len(n) == 1 && n[0] >= '0' && n[0] <= '8' {
+		return int(n[0] - '0')
+	}
+	return -1
 }
 
 func handleButton(evt *eventsystem.EventData) {
@@ -210,7 +238,49 @@ func handleButton(evt *eventsystem.EventData) {
 	now, userID := time.Now(), ic.Member.User.ID
 	var c *card
 	var err error
+	if n := digSpot(key); n >= 0 {
+		key = "spot"
+		if ownerID != userID {
+			tell("That's the hole of somebody else. Dig your own with `mypet dig`!")
+			return
+		}
+		c, err = dig(ic.GuildID, userID, n, now)
+	}
 	switch key {
+	case "spot":
+	case "fish", "train":
+		if ownerID != userID {
+			err = refusal("Only " + mention(ownerID) + " can do that with this pet.")
+		} else if key == "fish" {
+			c, err = goFishing(ic.GuildID, userID, now)
+		} else {
+			c, err = train(ic.GuildID, userID, now)
+		}
+	case "race":
+		c, err = joinRace(ic.GuildID, ownerID, userID, now) // the id is the channel here
+	case "catch":
+		c, err = catch(ic.GuildID, ownerID, userID, now)
+	case "title":
+		if values := ic.MessageComponentData().Values; ownerID != userID {
+			err = refusal("Those are the goals of somebody else. See yours with `mypet goals`.")
+		} else if len(values) > 0 {
+			c, err = pickTitle(ic.GuildID, userID, values[0])
+		} else {
+			return
+		}
+	case "dig", "goals", "quests": // everybody sees their own
+		switch key {
+		case "dig":
+			c, err = startDigging(ic.GuildID, userID, now)
+		case "goals":
+			c, err = openGoals(ic.GuildID, userID, "")
+		default:
+			c, err = questCard(ic.GuildID, userID, now)
+		}
+		if err == nil {
+			whisper(c)
+			return
+		}
 	case "walk":
 		c, err = startWalk(ic.GuildID, ownerID, userID, now)
 	case "shop": // everybody sees their own
@@ -275,6 +345,14 @@ func showOwn(guildID int64, p *Pet, conf *Config, now time.Time, news string) (*
 	if p.OwnerID != 0 {
 		news = strings.TrimSpace(p.homeNews + "\n\n" + news)
 		if grew := p.noticeGrowth(); grew != "" {
+			if err := setMax(common.PQ, guildID, p.OwnerID, statKey+"stage", int(p.Announced)); err != nil {
+				return nil, err
+			}
+			more, err := checkGoals(guildID, p.OwnerID)
+			if err != nil {
+				return nil, err
+			}
+			grew = join(grew, more)
 			if _, err := common.PQ.Exec("UPDATE pets SET announced = $3 WHERE guild_id = $1 AND owner_id = $2", guildID, p.OwnerID, int(p.Announced)); err != nil {
 				return nil, err
 			}
@@ -286,7 +364,7 @@ func showOwn(guildID int64, p *Pet, conf *Config, now time.Time, news string) (*
 
 func noPet(ownerID, userID int64) refusal {
 	if ownerID == userID {
-		return "You don't have a pet yet. Get one with `mypet adopt`!"
+		return "You don't have a pet at home. Get one with `mypet adopt`, or see who is in your `mypet stable`!"
 	}
 	return refusal(mention(ownerID) + " doesn't have a pet.")
 }
@@ -304,6 +382,18 @@ func (c *card) replace(appID int64, token string) error {
 	return err
 }
 
+// edit is like replace, for a message of the bot that nobody clicked.
+func (c *card) edit(channelID, messageID int64) error {
+	contentType, body, err := c.form()
+	if err != nil {
+		return err
+	}
+	s := common.BotSession
+	bucket := s.Ratelimiter.GetBucket(discordgo.EndpointChannelMessage(channelID, 0))
+	_, err = s.RequestWithBucket("PATCH", discordgo.EndpointChannelMessage(channelID, messageID), contentType, body, nil, bucket)
+	return err
+}
+
 func (c *card) form() (contentType string, body []byte, err error) {
 	type attachment struct {
 		ID       int    `json:"id"`
@@ -311,7 +401,7 @@ func (c *card) form() (contentType string, body []byte, err error) {
 	}
 	files := []attachment{}
 	if c.Picture != nil {
-		files = append(files, attachment{0, pictureName})
+		files = append(files, attachment{0, c.fileName()})
 	}
 	payload, err := json.Marshal(map[string]any{
 		"embeds":           []*discordgo.MessageEmbed{c.Embed},
@@ -338,6 +428,6 @@ func (c *card) form() (contentType string, body []byte, err error) {
 		}
 	}
 	part(`form-data; name="payload_json"`, "application/json", payload)
-	part(`form-data; name="files[0]"; filename="`+pictureName+`"`, "image/png", c.Picture)
+	part(`form-data; name="files[0]"; filename="`+c.fileName()+`"`, c.contentType(), c.Picture)
 	return w.FormDataContentType(), buf.Bytes(), errors.Join(err, w.Close())
 }

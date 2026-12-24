@@ -41,7 +41,7 @@ func TestSheet(t *testing.T) {
 	}
 
 	// all poses, a lot smaller scenes
-	poses := newCanvas(230, 7*24, 6)
+	poses := newCanvas(230, len(kinds)*24, 6)
 	poses.rect(0, 0, poses.w, poses.h, rgb(0x8FCB6B))
 	for y, k := range kinds {
 		for x, l := range []look{{Mood: Fine}, {Mood: Happy}, {Mood: Sad}, {Mood: Hungry}, {Mood: Asleep}, {Mood: Happy, Stage: Baby}, {Stage: Kid}, {Mood: Asleep, Stage: Baby},
@@ -55,7 +55,7 @@ func TestSheet(t *testing.T) {
 	}
 	write("poses.png", 1, poses)
 
-	wear := newCanvas(12*20, 7*26, 6)
+	wear := newCanvas(len(items)*20, len(kinds)*26, 4)
 	wear.rect(0, 0, wear.w, wear.h, rgb(0x8FB8CB))
 	for y, k := range kinds {
 		for x, it := range items {
