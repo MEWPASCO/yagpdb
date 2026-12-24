@@ -210,7 +210,7 @@ type moment struct {
 var moments = []moment{
 	{text: "{pet} found something shiny under the cushion and is very proud.", coins: 15, joy: 10},
 	{text: "{pet} has the hiccups! Hic. Every time it jumps a little.", coins: 5, joy: 10, stunt: "jump"},
-	{text: "{pet} stole a snack from the server pet. Nobody saw it. Except you.", food: 40, joy: 10},
+	{text: "{pet} stole a snack from the kitchen. Nobody saw it. Except you.", food: 40, joy: 10},
 	{text: "{pet} saw itself in a mirror and now believes it has siblings.", coins: 5, joy: 20, stunt: "clone"},
 	{text: "{pet} fell into a bucket of paint. It says it was on purpose.", joy: 15, potion: "rainbow"},
 	{text: "A butterfly landed on the nose of {pet}. It didn't move for ten minutes.", coins: 5, joy: 100},

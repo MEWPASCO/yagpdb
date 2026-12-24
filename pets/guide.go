@@ -2,6 +2,7 @@ package pets
 
 import (
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -218,13 +219,24 @@ The pet of your friend is full, happy and grows a bit, and your friend gets 10 c
 «pets» The ones that grew up the most`},
 }
 
+// alone is the last page if there is no server pet.
+var alone = page{"🌳", "All our pets", "Everybody together", `«pet garden» All our pets in one picture
+«pets» The ones that grew up the most`}
+
+func pagesFor(serverPet bool) []page {
+	if serverPet {
+		return guidePages
+	}
+	return append(slices.Clone(guidePages[:len(guidePages)-1]), alone)
+}
+
 func guideFill(text, prefix string) string {
 	return strings.NewReplacer("«", "`"+prefix, "»", "`").Replace(text)
 }
 
-func guideMenu(id string, at int) discordgo.ActionsRow {
-	options := make([]discordgo.SelectMenuOption, len(guidePages))
-	for i, p := range guidePages {
+func guideMenu(id string, at int, all []page) discordgo.ActionsRow {
+	options := make([]discordgo.SelectMenuOption, len(all))
+	for i, p := range all {
 		options[i] = discordgo.SelectMenuOption{Label: p.title, Value: strconv.Itoa(i), Description: p.short, Emoji: &discordgo.ComponentEmoji{Name: p.emoji}, Default: i == at}
 	}
 	return discordgo.ActionsRow{Components: []discordgo.InteractiveComponent{
@@ -232,24 +244,24 @@ func guideMenu(id string, at int) discordgo.ActionsRow {
 	}}
 }
 
-func guideCard(prefix string) *card {
+func guideCard(prefix string, all []page) *card {
 	return &card{
 		Embed: reply("🐾\u2002How pets work", guideFill(guideIntro, prefix)),
-		Buttons: []discordgo.TopLevelComponent{guideMenu("guide", -1), discordgo.ActionsRow{Components: []discordgo.InteractiveComponent{
+		Buttons: []discordgo.TopLevelComponent{guideMenu("guide", -1, all), discordgo.ActionsRow{Components: []discordgo.InteractiveComponent{
 			button("Start reading", "📖", buttonPrefix+"read:0"),
 			button("Quests", "📜", buttonPrefix+"quests:0"), button("Goals", "🏆", buttonPrefix+"goals:0"), button("Shop", "🛍️", buttonPrefix+"shop:0"),
 		}}},
 	}
 }
 
-func guidePage(n int, prefix string) *card {
-	n = min(max(n, 0), len(guidePages)-1)
-	p := guidePages[n]
+func guidePage(n int, prefix string, all []page) *card {
+	n = min(max(n, 0), len(all)-1)
+	p := all[n]
 	back, next := button("Back", "◀️", buttonPrefix+"page:"+strconv.Itoa(n-1)), button("Next", "▶️", buttonPrefix+"page:"+strconv.Itoa(n+1))
-	back.Disabled, next.Disabled = n == 0, n == len(guidePages)-1
+	back.Disabled, next.Disabled = n == 0, n == len(all)-1
 	return &card{
-		Embed:   reply(p.emoji+"\u2002"+p.title, guideFill(p.text, prefix)+commands.RowGap+fmt.Sprintf("-# Page %d of %d", n+1, len(guidePages))),
-		Buttons: []discordgo.TopLevelComponent{guideMenu("pages", n), discordgo.ActionsRow{Components: []discordgo.InteractiveComponent{back, next}}},
+		Embed:   reply(p.emoji+"\u2002"+p.title, guideFill(p.text, prefix)+commands.RowGap+fmt.Sprintf("-# Page %d of %d", n+1, len(all))),
+		Buttons: []discordgo.TopLevelComponent{guideMenu("pages", n, all), discordgo.ActionsRow{Components: []discordgo.InteractiveComponent{back, next}}},
 	}
 }
 
@@ -262,11 +274,15 @@ func openGuide(guildID, n int64, picked []string) (*card, error) {
 		}
 		n = int64(i)
 	}
+	conf, err := cachedConfig(guildID)
+	if err != nil {
+		return nil, err
+	}
 	prefix, err := prfx.GetCommandPrefixRedis(guildID)
 	if err != nil {
 		return nil, err
 	}
-	return guidePage(int(n), prefix), nil
+	return guidePage(int(n), prefix, pagesFor(conf.Enabled)), nil
 }
 
 var cmdGuide = &commands.YAGCommand{
@@ -275,14 +291,15 @@ var cmdGuide = &commands.YAGCommand{
 	RequireDiscordPerms: []int64{discordgo.PermissionManageGuild},
 	RunFunc: func(data *dcmd.Data) (any, error) {
 		guildID := data.GuildData.GS.ID
-		if _, err := personalConfig(guildID); err != nil {
+		conf, err := personalConfig(guildID)
+		if err != nil {
 			return finish(nil, err)
 		}
 		prefix, err := prfx.GetCommandPrefixRedis(guildID)
 		if err != nil {
 			return nil, err
 		}
-		m, err := common.BotSession.ChannelMessageSendComplex(data.ChannelID, guideCard(prefix).message())
+		m, err := common.BotSession.ChannelMessageSendComplex(data.ChannelID, guideCard(prefix, pagesFor(conf.Enabled)).message())
 		if err != nil {
 			return nil, err
 		}
