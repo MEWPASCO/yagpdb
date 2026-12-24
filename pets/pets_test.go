@@ -268,3 +268,24 @@ func TestPage(t *testing.T) {
 		}
 	}
 }
+
+// A step is skipped as soon as its first column or table is there, so every step may only add one
+// thing. And every column of a pet has to be added somewhere, for both tables.
+func TestSchema(t *testing.T) {
+	all := ""
+	for _, s := range dbSchemas {
+		if strings.Count(s, "ADD COLUMN")+strings.Count(s, "CREATE TABLE")+strings.Count(s, "CREATE INDEX") > 1 {
+			t.Error("more than one thing in a step: " + s)
+		}
+		all += s
+	}
+	for _, table := range []string{"pets", "pets_stable"} {
+		_, create, _ := strings.Cut(all, "CREATE TABLE IF NOT EXISTS "+table+" (")
+		create, _, _ = strings.Cut(create, ");")
+		for _, c := range strings.Split(petColumns, ", ") {
+			if !strings.Contains(create, "\t"+c+" ") && !strings.Contains(all, "ALTER TABLE "+table+" ADD COLUMN IF NOT EXISTS "+c+" ") {
+				t.Errorf("%s has no column %s", table, c)
+			}
+		}
+	}
+}
