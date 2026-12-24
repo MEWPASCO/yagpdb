@@ -339,6 +339,9 @@ func clicked(guildID, ownerID, userID int64, a *action, now time.Time) (*card, e
 	if err != nil {
 		return nil, err
 	}
+	if ownerID == 0 && !conf.Enabled && conf.Personal {
+		return nil, noServerPet
+	}
 	if !conf.on(ownerID) {
 		return nil, refusal("Pets are turned off here.")
 	}

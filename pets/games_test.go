@@ -124,10 +124,17 @@ func TestStats(t *testing.T) {
 
 func TestQuests(t *testing.T) {
 	used := map[string]bool{}
+	for d := range 300 { // without a server pet nobody has to look after it, and the others stay the same
+		at := start.AddDate(0, 0, d)
+		with, without := questsAt(1, at, true), questsAt(1, at, false)
+		if without[2].stat == serverQuest || with[2].stat != serverQuest && fmt.Sprint(with) != fmt.Sprint(without) || with[0] != without[0] || with[1] != without[1] {
+			t.Fatal(with, without)
+		}
+	}
 	for d := range 300 {
 		at := start.AddDate(0, 0, d)
-		q := questsAt(1, at)
-		if len(q) != 3 || q[0].stat == q[1].stat || q[1].stat == q[2].stat || fmt.Sprint(q) != fmt.Sprint(questsAt(1, at.Add(5*time.Hour))) {
+		q := questsAt(1, at, true)
+		if len(q) != 3 || q[0].stat == q[1].stat || q[1].stat == q[2].stat || fmt.Sprint(q) != fmt.Sprint(questsAt(1, at.Add(5*time.Hour), true)) {
 			t.Fatal(q)
 		}
 		for _, x := range q {

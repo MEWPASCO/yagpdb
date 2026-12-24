@@ -4,6 +4,7 @@ import (
 	"math/rand"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -134,14 +135,20 @@ func TestGuide(t *testing.T) {
 	for _, a := range actions {
 		src += `"` + a.Key + `"`
 	}
-	for _, p := range guidePages {
+	for _, p := range append(slices.Clone(guidePages), alone) {
 		if len([]rune(p.title)) > 100 || len([]rune(p.short)) > 100 {
 			t.Error("too long for the menu", p.title)
 		}
 	}
-	cards := []*card{guideCard("--")}
-	for n := range guidePages {
-		cards = append(cards, guidePage(n, "--"))
+	cards := []*card{}
+	for _, all := range [][]page{pagesFor(true), pagesFor(false)} {
+		cards = append(cards, guideCard("--", all))
+		for n := range all {
+			cards = append(cards, guidePage(n, "--", all))
+		}
+	}
+	if last := guidePage(99, "--", pagesFor(false)); strings.Contains(strings.ToLower(last.Embed.Title+last.Embed.Description), "server") || guidePages[len(guidePages)-1].title != "The server pet" {
+		t.Error("the page of the server pet", last.Embed)
 	}
 	for _, c := range cards {
 		text := c.Embed.Description

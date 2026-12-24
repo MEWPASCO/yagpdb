@@ -150,6 +150,8 @@ func howToAdopt(mine things) string {
 		"-# It starts as an egg. Feed it, play with it, and it grows up. Wild eggs show up in the pet channel later."
 }
 
+const noServerPet = refusal("There is no server pet here, but you can have your own: `mypet`")
+
 func off() any {
 	return reply("Pets are turned off here", "Somebody from the staff can turn them on in the dashboard.")
 }
@@ -170,6 +172,9 @@ func view(data *dcmd.Data, ownerID int64) (any, error) {
 	conf, err := GetConfig(guildID)
 	if err != nil {
 		return nil, err
+	}
+	if ownerID == 0 && !conf.Enabled && conf.Personal {
+		return finish(nil, noServerPet)
 	}
 	if !conf.on(ownerID) {
 		return off(), nil

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/botlabs-gg/yagpdb/v2/commands"
 	"github.com/botlabs-gg/yagpdb/v2/lib/discordgo"
 )
 
@@ -85,4 +86,41 @@ func TestList(t *testing.T) {
 	if list[0].UserID != 2 || list[1].UserID != 4 || list[2].UserID != 1 || list[3].UserID != 3 || !strings.Contains(text, "tomorrow") {
 		t.Errorf("wrong order: %+v", list)
 	}
+}
+
+func TestYear(t *testing.T) {
+	now := at(2027, 2, 28)
+	list := []Birthday{{4, 24, 12, 0}, {3, 1, 3, 1990}, {2, 24, 12, 0}, {1, 29, 2, 0}, {5, 3, 3, 0}}
+	pages := yearPages(list, now, pageLength)
+	t.Log(pages[0])
+	want := "**February**\n`29`\u2002🎉 <@1>" + commands.RowGap + "**March**\n` 1`\u2002<@3>\n` 3`\u2002<@5>" + commands.RowGap + "**December**\n`24`\u2002<@2>, <@4>"
+	if len(pages) != 1 || pages[0] != want {
+		t.Errorf("%q", pages)
+	}
+	if list[0].UserID != 4 {
+		t.Error("the list of the caller changed")
+	}
+
+	// a server where everybody told their birthday, and one day with very many
+	list = nil
+	for i := range 1500 {
+		b := Birthday{UserID: 936383427215785985 + int64(i), Day: i%28 + 1, Month: time.Month(i%12 + 1)}
+		if i%3 == 0 {
+			b.Day, b.Month = 1, 1
+		}
+		list = append(list, b)
+	}
+	pages = yearPages(list, now, pageLength)
+	all := strings.Join(pages, "\n")
+	for _, p := range pages {
+		if n := len([]rune(p)); n > pageLength || !strings.HasPrefix(p, "**") {
+			t.Errorf("%d characters: %.40q", n, p)
+		}
+	}
+	for _, b := range list {
+		if strings.Count(all, mention(b.UserID)) != 1 {
+			t.Fatal("missing or twice:", b)
+		}
+	}
+	t.Log(len(pages), "pages")
 }

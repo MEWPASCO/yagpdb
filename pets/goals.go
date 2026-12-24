@@ -380,13 +380,15 @@ type quest struct {
 	need       int
 }
 
+const serverQuest = "server" // only if there is a server pet
+
 var soloQuests = []quest{
 	{"walk", "Go for a walk", 1}, {"fish", "Catch 2 fish", 2}, {"digs", "Dig for treasure", 1}, {"train", "Train a trick 2 times", 2},
 	{"play", "Play with a pet 2 times", 2}, {"cuddle", "Cuddle 3 times", 3}, {"feed", "Feed a pet", 1},
 }
 
 var socialQuests = []quest{
-	{"server", "Look after the server pet", 1}, {"help", "Look after the pet of a friend", 1}, {"visit", "Visit a friend", 1},
+	{serverQuest, "Look after the server pet", 1}, {"help", "Look after the pet of a friend", 1}, {"visit", "Visit a friend", 1},
 	{"race", "Join a race", 1}, {"active", "Chat a bit, 5 minutes in total", 5},
 }
 
@@ -396,11 +398,23 @@ const (
 )
 
 // questsAt are the same for everybody, so members can do them together.
-func questsAt(guildID int64, local time.Time) []quest {
+func questsAt(guildID int64, local time.Time, serverPet bool) []quest {
 	y, m, d := local.Date()
 	r := rand.New(rand.NewSource(guildID ^ int64(y*10000+int(m)*100+d)*7919))
 	i := r.Perm(len(soloQuests))
-	return []quest{soloQuests[i[0]], soloQuests[i[1]], socialQuests[r.Intn(len(socialQuests))]}
+	social := socialQuests[r.Intn(len(socialQuests))]
+	for social.stat == serverQuest && !serverPet {
+		social = socialQuests[r.Intn(len(socialQuests))]
+	}
+	return []quest{soloQuests[i[0]], soloQuests[i[1]], social}
+}
+
+func questsToday(guildID int64, local time.Time) ([]quest, error) {
+	conf, err := cachedConfig(guildID)
+	if err != nil {
+		return nil, err
+	}
+	return questsAt(guildID, local, conf.Enabled), nil
 }
 
 func questRedisKey(guildID, userID int64, local time.Time, what string) string {
@@ -415,7 +429,11 @@ func countToday(key string) (n int, err error) {
 }
 
 func questProgress(guildID, userID int64, local time.Time, stat string) (string, error) {
-	for _, q := range questsAt(guildID, local) {
+	today, err := questsToday(guildID, local)
+	if err != nil {
+		return "", err
+	}
+	for _, q := range today {
 		if q.stat != stat {
 			continue
 		}
@@ -445,8 +463,12 @@ func questProgress(guildID, userID int64, local time.Time, stat string) (string,
 }
 
 func questsEmbed(guildID, userID int64, local time.Time) (*discordgo.MessageEmbed, error) {
+	today, err := questsToday(guildID, local)
+	if err != nil {
+		return nil, err
+	}
 	var rows []string
-	for _, q := range questsAt(guildID, local) {
+	for _, q := range today {
 		var n int
 		if err := common.RedisPool.Do(radix.Cmd(&n, "GET", questRedisKey(guildID, userID, local, q.stat))); err != nil {
 			return nil, err

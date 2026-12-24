@@ -1,10 +1,13 @@
 package birthdays
 
 import (
+	"cmp"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
+	"github.com/botlabs-gg/yagpdb/v2/bot/paginatedmessages"
 	"github.com/botlabs-gg/yagpdb/v2/commands"
 	"github.com/botlabs-gg/yagpdb/v2/lib/dcmd"
 	"github.com/botlabs-gg/yagpdb/v2/lib/discordgo"
@@ -21,7 +24,7 @@ func (p *Plugin) AddCommands() {
 	container, _ := commands.CommandSystem.Root.Sub("birthday", "bday")
 	container.Description = "Save your birthday and get celebrated"
 
-	for _, cmd := range []*commands.YAGCommand{cmdShow, cmdSet, cmdRemove, cmdSetFor, cmdRemoveFor} {
+	for _, cmd := range []*commands.YAGCommand{cmdShow, cmdSet, cmdRemove, cmdYear, cmdSetFor, cmdRemoveFor} {
 		cmd.Plugin = p
 		commands.AddContainerCommand(container, cmd)
 	}
@@ -172,6 +175,80 @@ var cmdRemoveFor = &commands.YAGCommand{
 	RunFunc:             func(data *dcmd.Data) (any, error) { return forget(data, data.Args[0].Value.(*discordgo.User)) },
 }
 
+// The whole year, month by month
+
+const pageLength = 3500 // Discord takes 4096
+
+var cmdYear = &commands.YAGCommand{
+	CmdCategory:    commands.CategoryFun,
+	Name:           "Year",
+	Aliases:        []string{"calendar", "all"},
+	Description:    "Shows all birthdays of the year, month by month",
+	DefaultEnabled: true,
+	RunFunc: func(data *dcmd.Data) (any, error) {
+		_, now, off, err := load(data)
+		if off != nil || err != nil {
+			return off, err
+		}
+		list, err := allBirthdays(data.GuildData.GS.ID)
+		if err != nil {
+			return nil, err
+		}
+		if len(list) == 0 {
+			return reply("No birthdays yet", "Be the first one!"+commands.RowGap+howTo, nil), nil
+		}
+		pages := yearPages(list, now, pageLength)
+		page := func(n int) *discordgo.MessageEmbed {
+			return reply("🎂\u2002Birthdays of the year", pages[n-1], nil)
+		}
+		if len(pages) == 1 {
+			return page(1), nil
+		}
+		return paginatedmessages.NewPaginatedResponse(data.GuildData.GS.ID, data.ChannelID, 1, len(pages),
+			func(_ *paginatedmessages.PaginatedMessage, n int) (*discordgo.MessageEmbed, error) {
+				return page(min(max(n, 1), len(pages))), nil
+			}), nil
+	},
+}
+
+// yearPages lists everybody from January to December, one row per day. A page never gets longer than
+// limit, a month that doesn't fit goes on under its name on the next one.
+func yearPages(list []Birthday, now time.Time, limit int) []string {
+	list = slices.Clone(list)
+	slices.SortFunc(list, func(a, b Birthday) int {
+		return cmp.Or(cmp.Compare(a.Month, b.Month), cmp.Compare(a.Day, b.Day), cmp.Compare(a.UserID, b.UserID))
+	})
+	today := daysToCelebrate(now)
+
+	var pages []string
+	page, month, day := "", time.Month(0), 0
+	for _, b := range list {
+		header := "**" + b.Month.String() + "**"
+		row := fmt.Sprintf("\n`%2d`\u2002", b.Day)
+		if slices.ContainsFunc(today, func(d Birthday) bool { return d.Day == b.Day && d.Month == b.Month }) {
+			row += "🎉 "
+		}
+		row += mention(b.UserID)
+
+		add := ", " + mention(b.UserID)
+		switch {
+		case page == "":
+			add = header + row
+		case b.Month != month:
+			add = commands.RowGap + header + row
+		case b.Day != day:
+			add = row
+		}
+		if page != "" && len([]rune(page+add)) > limit {
+			pages = append(pages, page)
+			page, add = "", header+row
+		}
+		page += add
+		month, day = b.Month, b.Day
+	}
+	return append(pages, page)
+}
+
 const listLength = 10
 
 var cmdList = &commands.YAGCommand{
@@ -207,7 +284,7 @@ func listText(list []Birthday, now time.Time) string {
 	}
 	text := strings.Join(rows, "\n")
 	if total > listLength {
-		text += commands.RowGap + fmt.Sprintf("And %d more later in the year.", total-listLength)
+		text += commands.RowGap + fmt.Sprintf("And %d more. See everybody: `birthday year`", total-listLength)
 	}
 	return text
 }
