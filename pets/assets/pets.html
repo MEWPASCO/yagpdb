@@ -1,0 +1,130 @@
+{{define "cp_pets"}}
+{{template "cp_head" .}}
+<header class="page-header">
+    <h2>Pets</h2>
+</header>
+{{template "cp_alerts" .}}
+<div class="row">
+    <div class="col-lg-12">
+        <form method="post" data-async-form>
+            <section class="card {{if .Pets.Enabled}}card-featured card-featured-success{{end}}">
+                <header class="card-header">
+                    {{checkbox "enabled" "pets-enabled" `<h2 class="card-title">Server pet</h2>` .Pets.Enabled}}
+                </header>
+                <div class="card-body">
+                    <p>One pet for everybody. Chatting feeds it, and with <code>pet</code> everyone can feed it, play with it
+                        and cuddle it. It starts as an egg and grows up over about 100 days, but only while it's doing well.
+                        It never dies.</p>
+                    <div class="row">
+                        <div class="col-lg-6">
+                            <div class="form-group">
+                                <label>Name</label>
+                                <input type="text" maxlength="24" class="form-control" name="name" value="{{.Pets.Name}}">
+                            </div>
+                            <div class="form-group">
+                                <label>Animal</label>
+                                <select class="form-control pets-look" id="pets-kind" name="kind">
+                                    {{range .PetKinds}}<option value="{{.Key}}" {{if eq .Key $.Pets.Kind}}selected{{end}}>{{.Emoji}} {{.Name}}</option>{{end}}
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Color</label>
+                                <select class="form-control pets-look" id="pets-color" name="color">
+                                    {{range .PetColors}}<option value="{{.Key}}" {{if eq .Key $.Pets.Color}}selected{{end}}>{{.Name}}</option>{{end}}
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Wears</label>
+                                <select class="form-control pets-look" id="pets-item" name="item">
+                                    <option value="">Nothing</option>
+                                    {{range .PetItems}}<option value="{{.Key}}" {{if eq .Key $.Pets.Item}}selected{{end}}>{{.Name}}{{if .Stage}} (from {{.Stage}}){{end}}</option>{{end}}
+                                </select>
+                                <p class="help-block">It puts it on as soon as it's old enough.</p>
+                            </div>
+                            <div class="form-group">
+                                <label>Lives in</label>
+                                <select class="form-control pets-look" id="pets-place" name="place">
+                                    {{range .PetPlaces}}<option value="{{.Key}}" {{if eq .Key $.Pets.Place}}selected{{end}}>{{.Name}}</option>{{end}}
+                                </select>
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="form-group">
+                                <label>Preview as</label>
+                                <select class="form-control pets-look" id="pets-stage">
+                                    {{range $i, $s := .PetStages}}<option value="{{$i}}" {{if eq $i 4}}selected{{end}}>{{$s}}</option>{{end}}
+                                </select>
+                            </div>
+                            <img id="pets-preview" alt="Preview of the pet" width="640" height="344"
+                                style="width: 100%; max-width: 640px; height: auto; border-radius: 8px; image-rendering: pixelated;"
+                                src="/manage/{{.ActiveGuild.ID}}/pets/preview.png?kind={{.Pets.Kind}}&color={{.Pets.Color}}&item={{.Pets.Item}}&place={{.Pets.Place}}&stage=4">
+                        </div>
+                    </div>
+                    <div class="row mt-3">
+                        <div class="col-lg-6">
+                            <div class="form-group">
+                                <label>Channel for its news</label>
+                                <select class="form-control" name="channel" data-requireperms-send>
+                                    {{textOnlyChannelOptions .ActiveGuild.Channels .Pets.Channel true "None"}}
+                                </select>
+                                <p class="help-block">It posts when it hatches and grows up.</p>
+                            </div>
+                            {{checkbox "surprises" "pets-surprises" "Also post surprises and wild eggs to catch, when people are chatting (4 to 12 hours apart, for the pets of the members)" .Pets.Surprises}}
+                            {{checkbox "tell_hungry" "pets-hungry" "Also say when it's hungry, once a day at most" .Pets.TellHungry}}
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="form-group">
+                                <label>Messages a day to keep it full</label>
+                                <input type="number" min="1" max="100000" class="form-control" name="messages" value="{{.Pets.Messages}}">
+                                <p class="help-block">Lower means easier. Only one message per member and minute counts.</p>
+                            </div>
+                            <div class="form-group">
+                                <label>Time zone, for day and night</label>
+                                <input type="text" class="form-control" name="timezone" value="{{.Pets.Timezone}}">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Own pictures (links)</label>
+                        <textarea class="form-control" rows="3" name="pictures" placeholder="https://...">{{.Pets.Pictures}}</textarea>
+                        <p class="help-block">Leave it empty for the drawn pet. Or one link per line, in this order: Egg, Baby, Kid, Teen,
+                            Adult, Legend. With fewer links the last one is used for the rest.</p>
+                    </div>
+                </div>
+            </section>
+            <section class="card {{if .Pets.Personal}}card-featured card-featured-success{{end}}">
+                <header class="card-header">
+                    {{checkbox "personal" "pets-personal" `<h2 class="card-title">A pet for every member</h2>` .Pets.Personal}}
+                </header>
+                <div class="card-body">
+                    <p>Members get their own with <code>mypet adopt Luna</code> and see it with <code>mypet</code>. They choose the
+                        color with <code>mypet color</code> and dress it up with <code>mypet wear</code>. Friends can help to look
+                        after it. <code>pets</code> shows the most grown up ones. Staff can change a bad name with
+                        <code>mypet renamefor @user Name</code>.
+                        <br>Looking after pets, visits (<code>mypet visit @friend</code>) and walks (<code>mypet walk</code>) bring
+                        coins for clothes, places and furniture in <code>mypet shop</code>. <code>mypet album</code> shows everything
+                        somebody found, and <code>pet garden</code> shows all pets together. There are special things around
+                        Christmas, Easter and Halloween.
+                        <br>There are games too: <code>mypet fish</code>, <code>mypet dig</code>, <code>mypet trick</code> and
+                        <code>mypet race</code>, a gift every day with <code>mypet daily</code>, <code>mypet quests</code>, and
+                        <code>mypet goals</code> unlocks things that can't be bought. Chatting counts once a minute and up to an
+                        hour a day, so spamming brings nothing.
+                        <br><code>pet guide</code> posts an explanation with pages into a channel and pins it.
+                        <br>Adopted so far: <b>{{.PetCount}}</b></p>
+                    <button type="submit" class="btn btn-success btn-lg btn-block">Save</button>
+                </div>
+            </section>
+        </form>
+    </div>
+</div>
+<script>
+    $(function () {
+        $(".pets-look").on("change", function () {
+            $("#pets-preview").attr("src", "/manage/{{.ActiveGuild.ID}}/pets/preview.png?" + $.param({
+                kind: $("#pets-kind").val(), color: $("#pets-color").val(), item: $("#pets-item").val(), place: $("#pets-place").val(), stage: $("#pets-stage").val()
+            }));
+        });
+    });
+</script>
+{{template "cp_footer" .}}
+{{end}}

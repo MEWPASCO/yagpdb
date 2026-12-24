@@ -1,0 +1,73 @@
+{{define "cp_birthdays"}}
+{{template "cp_head" .}}
+<header class="page-header">
+    <h2>Birthdays</h2>
+</header>
+{{template "cp_alerts" .}}
+<div class="row">
+    <div class="col-lg-12">
+        <section class="card {{if .Birthdays.Enabled}}card-featured card-featured-success{{end}}">
+            <form method="post" data-async-form>
+                <header class="card-header">
+                    {{checkbox "enabled" "birthdays-enabled" `<h2 class="card-title">Celebrate birthdays</h2>` .Birthdays.Enabled}}
+                </header>
+                <div class="card-body">
+                    <p>Members save their own birthday with <code>birthday set 24 March</code>, the year is optional.
+                        <code>birthdays</code> shows who is next. Staff can use <code>birthday setfor @user 24 March</code>.
+                        <br>Saved so far: <b>{{.BirthdayCount}}</b></p>
+                    <div class="row">
+                        <div class="col-lg-6">
+                            <div class="form-group">
+                                <label>Channel</label>
+                                <select class="form-control" name="channel" data-requireperms-send>
+                                    {{textOnlyChannelOptions .ActiveGuild.Channels .Birthdays.Channel true "None"}}
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label>Birthday role</label>
+                                <select class="form-control" name="role">
+                                    {{roleOptions .ActiveGuild.Roles .HighestRole .Birthdays.Role "None"}}
+                                </select>
+                                <p class="help-block">They keep it for 24 hours. To show them separately in the member
+                                    list, turn on "Display role members separately" for the role in Discord and move it
+                                    above the other roles that do that, but below the bot's role.</p>
+                            </div>
+                            <div class="form-group">
+                                <label>XP as a present</label>
+                                <input type="number" min="0" max="100000" class="form-control" name="xp" value="{{.Birthdays.XP}}">
+                                <p class="help-block">0 for none.</p>
+                            </div>
+                        </div>
+                        <div class="col-lg-6">
+                            <div class="form-group">
+                                <label>Hour of the post (0 to 23)</label>
+                                <input type="number" min="0" max="23" class="form-control" name="hour" value="{{.Birthdays.Hour}}">
+                            </div>
+                            <div class="form-group">
+                                <label>Time zone</label>
+                                <input type="text" class="form-control" name="timezone" value="{{.Birthdays.Timezone}}">
+                            </div>
+                            <div class="form-group">
+                                <label>Picture (link)</label>
+                                <input type="text" class="form-control" name="banner" value="{{.Birthdays.Banner}}" placeholder="https://...">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Text</label>
+                        <textarea class="form-control" rows="3" name="message">{{.Birthdays.Message}}</textarea>
+                        <p class="help-block"><code>{member}</code> becomes the birthday person, or all of them if there are several.</p>
+                    </div>
+                    {{checkbox "ping" "birthdays-ping" "Ping the birthday person" .Birthdays.Ping}}
+                    {{checkbox "show_age" "birthdays-age" "Show the age, if they saved their year" .Birthdays.ShowAge}}
+                    <button type="submit" class="btn btn-primary mt-3" data-async-form-alertsonly
+                        formaction="/manage/{{.ActiveGuild.ID}}/birthdays/test">Send test</button>
+                    <p class="help-block">Posts it in the channel with you as the birthday person, without ping, role or XP.</p>
+                    <button type="submit" class="btn btn-success btn-lg btn-block">Save</button>
+                </div>
+            </form>
+        </section>
+    </div>
+</div>
+{{template "cp_footer" .}}
+{{end}}
