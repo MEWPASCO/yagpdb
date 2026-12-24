@@ -173,15 +173,16 @@ func (c *card) message() *discordgo.MessageSend {
 
 // Buttons
 
-func parseButton(id string) (a *action, ownerID int64, ok bool) {
+// parseButton knows the keys of the actions and walk, shop and buy.
+func parseButton(id string) (key string, ownerID int64, ok bool) {
 	rest, ok := strings.CutPrefix(id, buttonPrefix)
 	if !ok {
-		return nil, 0, false
+		return "", 0, false
 	}
 	key, owner, _ := strings.Cut(rest, ":")
 	ownerID, err := strconv.ParseInt(owner, 10, 64)
-	a = actionByKey(key)
-	return a, ownerID, err == nil && a != nil
+	known := actionByKey(key) != nil || key == "walk" || key == "shop" || key == "buy"
+	return key, ownerID, err == nil && known
 }
 
 func handleButton(evt *eventsystem.EventData) {
@@ -189,24 +190,48 @@ func handleButton(evt *eventsystem.EventData) {
 	if ic.GuildID == 0 || ic.Member == nil || ic.Member.User == nil || ic.Type != discordgo.InteractionMessageComponent {
 		return
 	}
-	a, ownerID, ok := parseButton(ic.MessageComponentData().CustomID)
+	key, ownerID, ok := parseButton(ic.MessageComponentData().CustomID)
 	if !ok {
 		return
 	}
 
 	log := logger.WithField("guild", ic.GuildID)
-	tell := func(text string) { // only the one who clicked sees it
+	whisper := func(c *card) { // only the one who clicked sees it
 		err := common.BotSession.CreateInteractionResponse(ic.ID, ic.Token, &discordgo.InteractionResponse{
 			Type: discordgo.InteractionResponseChannelMessageWithSource,
-			Data: &discordgo.InteractionResponseData{Embeds: []*discordgo.MessageEmbed{{Description: text}}, Flags: discordgo.MessageFlagsEphemeral},
+			Data: &discordgo.InteractionResponseData{Embeds: []*discordgo.MessageEmbed{c.Embed}, Components: c.Buttons, Flags: discordgo.MessageFlagsEphemeral},
 		})
 		if err != nil {
 			log.WithError(err).Warn("pets: couldn't answer a click")
 		}
 	}
+	tell := func(text string) { whisper(&card{Embed: &discordgo.MessageEmbed{Description: text}}) }
 
-	now := time.Now()
-	c, err := clicked(ic.GuildID, ownerID, ic.Member.User.ID, a, now)
+	now, userID := time.Now(), ic.Member.User.ID
+	var c *card
+	var err error
+	switch key {
+	case "walk":
+		c, err = startWalk(ic.GuildID, ownerID, userID, now)
+	case "shop": // everybody sees their own
+		if c, err = openShop(ic.GuildID, userID, now, ""); err == nil {
+			whisper(c)
+			return
+		}
+	case "buy":
+		if values := ic.MessageComponentData().Values; ownerID != userID {
+			err = refusal("That's the shop of somebody else. Open yours with `mypet shop`.")
+		} else if len(values) > 0 {
+			var news string
+			if news, err = buy(ic.GuildID, userID, values[0], now); err == nil {
+				c, err = openShop(ic.GuildID, userID, now, news)
+			}
+		} else {
+			return
+		}
+	default:
+		c, err = clicked(ic.GuildID, ownerID, userID, actionByKey(key), now)
+	}
 	if text, ok := asRefusal(err); ok {
 		tell(text)
 		return
@@ -248,6 +273,7 @@ func clicked(guildID, ownerID, userID int64, a *action, now time.Time) (*card, e
 // showOwn also tells about growing up. For the server pet that's a post of its own.
 func showOwn(guildID int64, p *Pet, conf *Config, now time.Time, news string) (*card, error) {
 	if p.OwnerID != 0 {
+		news = strings.TrimSpace(p.homeNews + "\n\n" + news)
 		if grew := p.noticeGrowth(); grew != "" {
 			if _, err := common.PQ.Exec("UPDATE pets SET announced = $3 WHERE guild_id = $1 AND owner_id = $2", guildID, p.OwnerID, int(p.Announced)); err != nil {
 				return nil, err

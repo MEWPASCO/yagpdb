@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/botlabs-gg/yagpdb/v2/birthdays"
 	"github.com/botlabs-gg/yagpdb/v2/commands"
 	"github.com/botlabs-gg/yagpdb/v2/common"
 	"github.com/botlabs-gg/yagpdb/v2/lib/discordgo"
@@ -20,21 +21,22 @@ type action struct {
 	Cooldown          time.Duration // per member and pet
 	food, joy         float64       // for the pet of a member
 	sFood, sJoy       float64       // for the server pet, where many help
+	coins             int           // for the member
 	done              []string      // {who} and {pet}
 }
 
 var actions = []*action{
-	{Key: "feed", Label: "Feed", Emoji: "🍖", Cooldown: time.Hour, food: 40, joy: 3, sFood: 5, sJoy: 1, done: []string{
+	{Key: "feed", Label: "Feed", Emoji: "🍖", Cooldown: time.Hour, food: 40, joy: 3, sFood: 5, sJoy: 1, coins: 3, done: []string{
 		"{who} gave {pet} something tasty. The bowl didn't stand a chance.",
 		"{who} fed {pet}. Nom nom nom.",
 		"{pet} ate everything {who} brought and now looks for more.",
 	}},
-	{Key: "play", Label: "Play", Emoji: "🎾", Cooldown: time.Hour, joy: 25, sJoy: 8, done: []string{
+	{Key: "play", Label: "Play", Emoji: "🎾", Cooldown: time.Hour, joy: 25, sJoy: 8, coins: 3, done: []string{
 		"{who} threw the ball. {pet} brought back a stick. Close enough.",
 		"{who} and {pet} ran around until both fell over.",
 		"{pet} won against {who}. Again.",
 	}},
-	{Key: "cuddle", Label: "Cuddle", Emoji: "💜", Cooldown: 15 * time.Minute, joy: 10, sJoy: 4, done: []string{
+	{Key: "cuddle", Label: "Cuddle", Emoji: "💜", Cooldown: 15 * time.Minute, joy: 10, sJoy: 4, coins: 1, done: []string{
 		"{who} cuddled {pet}. Fluffiness confirmed.",
 		"{pet} got head pats from {who} and melted a little.",
 		"{who} whispered \"who's a good one?\" and {pet} knew the answer.",
@@ -65,30 +67,49 @@ func cooldownKey(guildID, ownerID, userID int64, a *action) string {
 	return fmt.Sprintf("pets_cooldown:%d:%d:%d:%s", guildID, ownerID, userID, a.Key)
 }
 
+// lockFor says how long to wait, 0 if it's free. Then it is taken from now on.
+func lockFor(key string, d time.Duration) (time.Duration, error) {
+	ok, err := common.TryLockRedisKey(key, int(d/time.Second))
+	if ok || err != nil {
+		return 0, err
+	}
+	var left int64
+	err = common.RedisPool.Do(radix.Cmd(&left, "TTL", key))
+	return time.Duration(max(left, 1)) * time.Second, err
+}
+
+func unlock(key string) { common.RedisPool.Do(radix.Cmd(nil, "DEL", key)) }
+
 // care does something nice with a pet and returns what happened. A refusal says why it didn't work.
 func care(guildID, ownerID, userID int64, a *action, conf *Config, now time.Time) (*Pet, string, error) {
 	text := ""
 	p, err := withPet(guildID, ownerID, conf, now, func(tx *sql.Tx, p *Pet) error {
+		if p.Walking {
+			return p.away()
+		}
 		if err := p.wants(a); err != nil {
 			return err
 		}
 		key := cooldownKey(guildID, ownerID, userID, a)
-		ok, err := common.TryLockRedisKey(key, int(a.Cooldown/time.Second))
+		left, err := lockFor(key, a.Cooldown)
 		if err != nil {
 			return err
 		}
-		if !ok {
-			var left int64
-			if err := common.RedisPool.Do(radix.Cmd(&left, "TTL", key)); err != nil {
-				return err
-			}
-			return refusal(fmt.Sprintf("%s remembers your last visit. You can do that again <t:%d:R>.", p.Name, now.Unix()+max(left, 1)))
+		if left > 0 {
+			return refusal(fmt.Sprintf("%s remembers your last visit. You can do that again <t:%d:R>.", p.Name, now.Add(left).Unix()))
 		}
-		if err := addVisit(tx, guildID, ownerID, userID); err != nil {
-			common.RedisPool.Do(radix.Cmd(nil, "DEL", key))
+		err = addVisit(tx, guildID, ownerID, userID)
+		if err == nil && conf.Personal {
+			err = addThing(tx, guildID, userID, coinsKey, a.coins)
+		}
+		if err != nil {
+			unlock(key)
 			return err
 		}
 		text = p.receive(a, mention(userID))
+		if conf.Personal {
+			text += fmt.Sprintf("\u2002+%d %s", a.coins, coinEmoji)
+		}
 		return nil
 	})
 	return p, text, err
@@ -139,6 +160,8 @@ var moodTexts = map[Mood][]string{
 	Asleep: {"{pet} is sleeping. Shhh.", "{pet} dreams of a giant bowl of food.", "{pet} snores a little. Don't tell."},
 }
 
+var walkTexts = []string{"{pet} is out exploring.", "{pet} follows a very interesting smell.", "{pet} met a squirrel. This may take a while."}
+
 var eggTexts = []string{"Something is moving in there!", "It's warm and wobbles a little.", "If you're quiet, you can hear a tiny snore."}
 
 func bar(v float64) string {
@@ -173,8 +196,13 @@ const pictureName = "pet.png"
 
 // show builds the message of a pet. news is what just happened, "" if somebody only looks.
 func show(guildID int64, p *Pet, conf *Config, now time.Time, news string) (*card, error) {
-	hour := now.In(conf.location()).Hour()
+	local := now.In(conf.location())
+	hour := local.Hour()
 	mood, stage := p.mood(hour), p.Stage()
+	mine, err := getThings(common.PQ, guildID, p.OwnerID)
+	if err != nil {
+		return nil, err
+	}
 
 	title := p.Name
 	if k := kindByKey(p.Kind); k != nil {
@@ -195,6 +223,9 @@ func show(guildID int64, p *Pet, conf *Config, now time.Time, news string) (*car
 	} else {
 		if news == "" {
 			texts := moodTexts[mood]
+			if p.Walking {
+				texts = walkTexts
+			}
 			news = strings.ReplaceAll(texts[rand.Intn(len(texts))], "{pet}", p.Name)
 		} else {
 			// awake for the news, and happy about it if nothing is wrong
@@ -203,6 +234,9 @@ func show(guildID int64, p *Pet, conf *Config, now time.Time, news string) (*car
 			}
 		}
 		rows = append(rows, news, "**Food:** "+bar(p.Food)+"\n**Mood:** "+bar(p.Joy))
+		if p.Walking {
+			rows[0] += fmt.Sprintf("\n**Back:** <t:%d:R>", p.WalkUntil.Unix())
+		}
 		age := "**Stage:** " + stage.String()
 		switch {
 		case stage == Legend:
@@ -221,6 +255,7 @@ func show(guildID int64, p *Pet, conf *Config, now time.Time, news string) (*car
 	}
 	people := ""
 	if p.OwnerID != 0 {
+		rows = append(rows, "**Coins:** "+coins(mine[coinsKey]))
 		people = "**Owner:** " + mention(p.OwnerID)
 	}
 	if friend != 0 {
@@ -232,12 +267,18 @@ func show(guildID int64, p *Pet, conf *Config, now time.Time, news string) (*car
 
 	c := &card{Embed: &discordgo.MessageEmbed{Title: title, Description: strings.Join(rows, commands.RowGap)}, Buttons: buttons(p)}
 	url := ""
+	l := p.look(mood, local, mine)
 	if p.OwnerID == 0 {
 		url = conf.picture(stage)
+	} else if party, err := birthdays.IsToday(guildID, p.OwnerID, now); err != nil {
+		logger.WithError(err).WithField("guild", guildID).Warn("pets: couldn't check for a birthday")
+	} else if party {
+		l.Item = "hat"
+		c.Embed.Description += commands.RowGap + "🎂 It's a big day: happy birthday, " + mention(p.OwnerID) + "!"
 	}
 	if url == "" {
 		url = "attachment://" + pictureName
-		if c.Picture, err = paint(p.look(mood, hour)).png(); err != nil {
+		if c.Picture, err = paint(l).png(); err != nil {
 			return nil, err
 		}
 	}
@@ -256,16 +297,28 @@ func (c *Config) picture(s Stage) string {
 
 const buttonPrefix = "pets:"
 
+func button(label, emoji, id string) discordgo.Button {
+	return discordgo.Button{Label: label, Style: discordgo.SecondaryButton, Emoji: &discordgo.ComponentEmoji{Name: emoji}, CustomID: id}
+}
+
 func buttons(p *Pet) []discordgo.TopLevelComponent {
 	id := func(a *action) string { return buttonPrefix + a.Key + ":" + discordgo.StrID(p.OwnerID) }
 	if p.Stage() == Egg {
 		return []discordgo.TopLevelComponent{discordgo.ActionsRow{Components: []discordgo.InteractiveComponent{
-			discordgo.Button{Label: "Keep warm", Style: discordgo.SecondaryButton, Emoji: &discordgo.ComponentEmoji{Name: "🔥"}, CustomID: id(actionByKey("cuddle"))},
+			button("Keep warm", "🔥", id(actionByKey("cuddle"))),
 		}}}
 	}
 	row := discordgo.ActionsRow{}
 	for _, a := range actions {
-		row.Components = append(row.Components, discordgo.Button{Label: a.Label, Style: discordgo.SecondaryButton, Emoji: &discordgo.ComponentEmoji{Name: a.Emoji}, CustomID: id(a)})
+		if !p.Walking {
+			row.Components = append(row.Components, button(a.Label, a.Emoji, id(a)))
+		}
+	}
+	if p.OwnerID != 0 {
+		if !p.Walking {
+			row.Components = append(row.Components, button("Walk", "🐾", buttonPrefix+"walk:"+discordgo.StrID(p.OwnerID)))
+		}
+		row.Components = append(row.Components, button("Shop", "🛍️", buttonPrefix+"shop:"+discordgo.StrID(p.OwnerID)))
 	}
 	return []discordgo.TopLevelComponent{row}
 }
@@ -287,8 +340,13 @@ func (p *Pet) noticeGrowth() string {
 	}
 	text := fmt.Sprintf("🎉 **%s** grew up: %s!", p.Name, s)
 	for _, it := range items {
-		if it.Stage == s {
+		if it.Stage == s && it.Price == 0 {
 			text += " There's something new to wear: " + strings.ToLower(it.Name) + "."
+		}
+	}
+	for _, it := range places {
+		if it.Stage == s && it.Price == 0 && p.OwnerID != 0 {
+			text += " And a new place to live: " + strings.ToLower(it.Name) + "."
 		}
 	}
 	return text

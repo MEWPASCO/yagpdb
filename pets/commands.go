@@ -29,8 +29,8 @@ func (p *Plugin) AddCommands() {
 		commands.RegisterSlashCommandsContainer(container, true, func(gs *dstate.GuildSet) ([]int64, error) { return nil, nil })
 	}
 
-	server := []*commands.YAGCommand{cmdServerShow}
-	own := []*commands.YAGCommand{cmdShow, cmdAdopt, cmdRename, cmdColor, cmdWear, cmdRelease, cmdRenameFor}
+	server := []*commands.YAGCommand{cmdServerShow, cmdGarden}
+	own := []*commands.YAGCommand{cmdShow, cmdAdopt, cmdRename, cmdColor, cmdWear, cmdPlace, cmdWalk, cmdVisit, cmdShop, cmdBuy, cmdAlbum, cmdRelease, cmdRenameFor}
 	for _, a := range actions {
 		server = append(server, careCommand(a, true))
 		own = append(own, careCommand(a, false))
@@ -65,9 +65,62 @@ func choices[T any](all []T, f func(T) (name, key string)) []*discordgo.Applicat
 func kindList() string {
 	return list(kinds, func(k Kind) string { return k.Emoji + "\u2002" + k.Name })
 }
-func colorList() string { return list(furColors, func(c Color) string { return c.Name }) }
-func itemList() string {
-	return list(items, func(i Item) string { return i.Name + " (" + strings.ToLower(i.Stage.String()) + ")" })
+
+// itemList marks what a pet can use already.
+func itemList(all []Item, prefix string, p *Pet, mine things) string {
+	var have, later []string
+	for i, it := range all {
+		switch {
+		case p.owns(&all[i], prefix, mine):
+			have = append(have, it.Name)
+		case it.Price > 0:
+			later = append(later, it.Name+" (shop)")
+		default:
+			later = append(later, it.Name+" ("+strings.ToLower(it.Stage.String())+")")
+		}
+	}
+	if len(have) == 0 {
+		have = []string{"nothing yet"}
+	}
+	text := "**You have:** " + strings.Join(have, ", ")
+	if len(later) > 0 {
+		text += commands.RowGap + "**You can still get:** " + strings.Join(later, ", ")
+	}
+	return text
+}
+
+func colorList(mine things) string {
+	var have, rare []string
+	for _, c := range furColors {
+		if !c.Special || mine[colorKey+c.Key] > 0 {
+			have = append(have, c.Name)
+		} else {
+			rare = append(rare, c.Name)
+		}
+	}
+	text := "**You have:** " + strings.Join(have, ", ")
+	if len(rare) > 0 {
+		text += commands.RowGap + "**Rare, from walks and lucky eggs:** " + strings.Join(rare, ", ")
+	}
+	return text
+}
+
+// ownPet loads the pet and the things of the one who asks.
+func ownPet(data *dcmd.Data) (*Pet, things, error) {
+	guildID := data.GuildData.GS.ID
+	conf, err := personalConfig(guildID)
+	if err != nil {
+		return nil, nil, err
+	}
+	p, err := withPet(guildID, data.Author.ID, conf, time.Now(), nil)
+	if errors.Is(err, errNoPet) {
+		err = noPet(data.Author.ID, data.Author.ID)
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	mine, err := getThings(common.PQ, guildID, data.Author.ID)
+	return p, mine, err
 }
 
 func howToAdopt() string {
@@ -197,7 +250,7 @@ func badName() any {
 }
 
 // change runs f on a pet and shows the result.
-func change(data *dcmd.Data, ownerID int64, f func(p *Pet) (string, error)) (any, error) {
+func change(data *dcmd.Data, ownerID int64, f func(p *Pet, mine things) (string, error)) (any, error) {
 	guildID, now := data.GuildData.GS.ID, time.Now()
 	conf, err := GetConfig(guildID)
 	if err != nil {
@@ -207,8 +260,12 @@ func change(data *dcmd.Data, ownerID int64, f func(p *Pet) (string, error)) (any
 		return off(), nil
 	}
 	news := ""
-	p, err := withPet(guildID, ownerID, conf, now, func(_ *sql.Tx, p *Pet) (err error) {
-		news, err = f(p)
+	p, err := withPet(guildID, ownerID, conf, now, func(tx *sql.Tx, p *Pet) error {
+		mine, err := getThings(tx, guildID, ownerID)
+		if err != nil {
+			return err
+		}
+		news, err = f(p, mine)
 		return err
 	})
 	if errors.Is(err, errNoPet) {
@@ -220,8 +277,8 @@ func change(data *dcmd.Data, ownerID int64, f func(p *Pet) (string, error)) (any
 	return finish(showOwn(guildID, p, conf, now, news))
 }
 
-func rename(name string) func(p *Pet) (string, error) {
-	return func(p *Pet) (string, error) {
+func rename(name string) func(p *Pet, _ things) (string, error) {
+	return func(p *Pet, _ things) (string, error) {
 		old := p.Name
 		p.Name = name
 		return "**" + old + "** is now called **" + name + "**.", nil
@@ -266,9 +323,16 @@ var cmdColor = &commands.YAGCommand{
 	RunFunc: func(data *dcmd.Data) (any, error) {
 		c := colorByKey(strings.TrimSpace(data.Args[0].Str()))
 		if c == nil {
-			return reply("Which color?", "**Pick one:** "+colorList()+commands.RowGap+"**Like this:** `mypet color purple`"), nil
+			_, mine, err := ownPet(data)
+			if err != nil {
+				return finish(nil, err)
+			}
+			return reply("Which color?", colorList(mine)+commands.RowGap+"**Like this:** `mypet color purple`"), nil
 		}
-		return change(data, data.Author.ID, func(p *Pet) (string, error) {
+		return change(data, data.Author.ID, func(p *Pet, mine things) (string, error) {
+			if !p.ownsColor(c, mine) {
+				return "", refusal("**" + c.Name + "** is a rare color. Pets find it on walks, or hatch with it.")
+			}
 			p.Color = c.Key
 			return "**" + p.Name + "** is " + strings.ToLower(c.Name) + " now. Fancy!", nil
 		})
@@ -278,26 +342,141 @@ var cmdColor = &commands.YAGCommand{
 var cmdWear = &commands.YAGCommand{
 	Name:        "Wear",
 	Description: "Dresses up your pet, there's something new with every stage",
-	Arguments:   []*dcmd.ArgDef{{Name: "Item", Type: dcmd.String, Choices: choices(append([]Item{{Key: "nothing", Name: "Nothing"}}, items...), func(i Item) (string, string) { return i.Name, i.Key })}},
+	Arguments:   []*dcmd.ArgDef{{Name: "Item", Type: dcmd.String, Choices: choices(append([]Item{{Key: "nothing", Name: "Nothing"}}, items...), itemChoice)}},
 	RunFunc: func(data *dcmd.Data) (any, error) {
 		text := strings.TrimSpace(data.Args[0].Str())
 		it := itemByKey(text)
 		nothing := strings.EqualFold(text, "nothing") || strings.EqualFold(text, "none")
 		if it == nil && !nothing {
-			return reply("What should it wear?", "**Pick one:** "+itemList()+", Nothing"+commands.RowGap+"**Like this:** `mypet wear scarf`"), nil
+			p, mine, err := ownPet(data)
+			if err != nil {
+				return finish(nil, err)
+			}
+			return reply("What should it wear?", itemList(items, itemKey, p, mine)+commands.RowGap+"**Like this:** `mypet wear bow` or `mypet wear nothing`"), nil
 		}
-		return change(data, data.Author.ID, func(p *Pet) (string, error) {
+		return change(data, data.Author.ID, func(p *Pet, mine things) (string, error) {
 			if nothing {
 				p.Item = ""
 				return "**" + p.Name + "** goes natural today.", nil
 			}
-			if p.Stage() < it.Stage {
-				return "", refusal(fmt.Sprintf("%s is too small for that. The %s fits once it's a%s %s.", p.Name, strings.ToLower(it.Name),
-					map[bool]string{true: "n"}[it.Stage == Adult], strings.ToLower(it.Stage.String())))
+			if !p.owns(it, itemKey, mine) {
+				return "", p.missing(it)
 			}
 			p.Item = it.Key
 			return "**" + p.Name + "** looks amazing!", nil
 		})
+	},
+}
+
+func itemChoice(i Item) (string, string) { return i.Name, i.Key }
+
+// missing says how to get something.
+func (p *Pet) missing(it *Item) refusal {
+	if it.Price == 0 {
+		return refusal(fmt.Sprintf("%s is too small for that. **%s** comes once it's a%s %s.", p.Name, it.Name,
+			map[bool]string{true: "n"}[it.Stage == Adult], strings.ToLower(it.Stage.String())))
+	}
+	when := ""
+	if it.Season != always {
+		when = map[season]string{christmas: " around Christmas", halloween: " around Halloween", easter: " around Easter"}[it.Season]
+	}
+	return refusal(fmt.Sprintf("**%s** is in the shop%s for %s: `mypet buy %s`", it.Name, when, coins(it.Price), it.Key))
+}
+
+var cmdPlace = &commands.YAGCommand{
+	Name:        "Place",
+	Aliases:     []string{"home"},
+	Description: "Moves your pet to another place, for example the room",
+	Arguments:   []*dcmd.ArgDef{{Name: "Place", Type: dcmd.String, Choices: choices(places, itemChoice)}},
+	RunFunc: func(data *dcmd.Data) (any, error) {
+		it := placeByKey(data.Args[0].Str())
+		if it == nil {
+			p, mine, err := ownPet(data)
+			if err != nil {
+				return finish(nil, err)
+			}
+			return reply("Where should it live?", itemList(places, placeKey, p, mine)+commands.RowGap+"**Like this:** `mypet place room`"), nil
+		}
+		return change(data, data.Author.ID, func(p *Pet, mine things) (string, error) {
+			if !p.owns(it, placeKey, mine) {
+				return "", p.missing(it)
+			}
+			p.Place = it.Key
+			return "**" + p.Name + "** moved: " + it.Name + ". Cozy!", nil
+		})
+	},
+}
+
+var cmdWalk = &commands.YAGCommand{
+	Name:        "Walk",
+	Description: "Sends your pet on a walk for an hour, it brings something home",
+	RunFunc: func(data *dcmd.Data) (any, error) {
+		return finish(startWalk(data.GuildData.GS.ID, data.Author.ID, data.Author.ID, time.Now()))
+	},
+}
+
+var cmdVisit = &commands.YAGCommand{
+	Name:         "Visit",
+	Description:  "Your pet visits the one of a friend",
+	RequiredArgs: 1,
+	Arguments:    userArg,
+	RunFunc: func(data *dcmd.Data) (any, error) {
+		return finish(visit(data.GuildData.GS.ID, data.Author.ID, target(data), time.Now()))
+	},
+}
+
+var cmdShop = &commands.YAGCommand{
+	Name:        "Shop",
+	Description: "Clothes, places and furniture for coins",
+	RunFunc: func(data *dcmd.Data) (any, error) {
+		return finish(openShop(data.GuildData.GS.ID, data.Author.ID, time.Now(), ""))
+	},
+}
+
+var cmdBuy = &commands.YAGCommand{
+	Name:         "Buy",
+	Description:  "Buys something from the shop, for example: flower",
+	RequiredArgs: 1,
+	Arguments:    []*dcmd.ArgDef{{Name: "Thing", Type: dcmd.String}},
+	RunFunc: func(data *dcmd.Data) (any, error) {
+		guildID, now := data.GuildData.GS.ID, time.Now()
+		news, err := buy(guildID, data.Author.ID, data.Args[0].Str(), now)
+		if err != nil {
+			return finish(nil, err)
+		}
+		return finish(openShop(guildID, data.Author.ID, now, news))
+	},
+}
+
+var cmdAlbum = &commands.YAGCommand{
+	Name:        "Album",
+	Description: "Shows everything you collected, or somebody else",
+	Arguments:   userArg,
+	RunFunc: func(data *dcmd.Data) (any, error) {
+		if _, err := personalConfig(data.GuildData.GS.ID); err != nil {
+			return finish(nil, err)
+		}
+		who := data.Author
+		if data.Args[0].Value != nil {
+			who = data.Args[0].Value.(*discordgo.User)
+		}
+		mine, err := getThings(common.PQ, data.GuildData.GS.ID, who.ID)
+		if err != nil {
+			return nil, err
+		}
+		name := who.Globalname
+		if name == "" {
+			name = who.Username
+		}
+		return album(mine, name), nil
+	},
+}
+
+var cmdGarden = &commands.YAGCommand{
+	Name:        "Garden",
+	Description: "All pets of this server in one picture",
+	RunFunc: func(data *dcmd.Data) (any, error) {
+		return finish(gardenCard(data.GuildData.GS.ID, time.Now()))
 	},
 }
 
@@ -324,7 +503,7 @@ var cmdRelease = &commands.YAGCommand{
 		if err := releasePet(guildID, data.Author.ID); err != nil {
 			return nil, err
 		}
-		return reply("Goodbye, "+p.Name+"!", "It moved to a big meadow with a lot of friends and a bowl that is never empty."), nil
+		return reply("Goodbye, "+p.Name+"!", "It moved to a big meadow with a lot of friends and a bowl that is never empty."+commands.RowGap+"-# Your coins and everything you collected stay with you."), nil
 	},
 }
 

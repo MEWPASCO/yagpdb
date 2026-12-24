@@ -44,7 +44,7 @@ func (p *Plugin) InitWeb() {
 func fill(tmpl web.TemplateData, guildID int64, conf *Config) web.TemplateData {
 	tmpl["VisibleURL"] = "/manage/" + discordgo.StrID(guildID) + "/pets/"
 	tmpl["Pets"] = conf
-	tmpl["PetKinds"], tmpl["PetColors"], tmpl["PetItems"], tmpl["PetStages"] = kinds, furColors, items, stageNames
+	tmpl["PetKinds"], tmpl["PetColors"], tmpl["PetItems"], tmpl["PetStages"], tmpl["PetPlaces"] = kinds, furColors, items, stageNames, places
 	count := 0
 	if err := common.PQ.QueryRow("SELECT count(*) FROM pets WHERE guild_id = $1 AND owner_id != 0", guildID).Scan(&count); err == nil {
 		tmpl["PetCount"] = count
@@ -67,8 +67,8 @@ func (c *Config) check() string {
 		return "The name can have up to 24 letters, numbers and spaces"
 	}
 	c.Name = name
-	if kindByKey(c.Kind) == nil || colorByKey(c.Color) == nil || (c.Item != "" && itemByKey(c.Item) == nil) {
-		return "Pick an animal, a color and something to wear from the lists"
+	if kindByKey(c.Kind) == nil || colorByKey(c.Color) == nil || (c.Item != "" && itemByKey(c.Item) == nil) || placeByKey(c.Place) == nil {
+		return "Pick an animal, a color, a place and something to wear from the lists"
 	}
 	if _, err := time.LoadLocation(c.Timezone); err != nil {
 		return "I don't know that time zone. It has to look like Europe/Berlin."
@@ -112,7 +112,7 @@ func handlePost(w http.ResponseWriter, r *http.Request) any {
 func handlePreview(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	stage, err := strconv.Atoi(q.Get("stage"))
-	l := look{Kind: q.Get("kind"), Color: q.Get("color"), Item: q.Get("item"), Stage: Stage(stage), Mood: Happy, Hour: 13, Food: 80, Hatching: 0.5}
+	l := look{Kind: q.Get("kind"), Color: q.Get("color"), Item: q.Get("item"), Place: q.Get("place"), Season: seasonAt(time.Now()), Stage: Stage(stage), Mood: Happy, Hour: 13, Food: 80, Hatching: 0.5}
 	if err != nil || l.Stage < Egg || l.Stage > Legend || kindByKey(l.Kind) == nil || colorByKey(l.Color) == nil {
 		http.Error(w, "unknown pet", http.StatusBadRequest)
 		return

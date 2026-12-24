@@ -195,3 +195,21 @@ func queryBirthdays(query string, args ...any) ([]Birthday, error) {
 }
 
 func mention(userID int64) string { return "<@" + discordgo.StrID(userID) + ">" }
+
+// IsToday says if a member has their birthday today, in the time zone of the server.
+func IsToday(guildID, userID int64, at time.Time) (bool, error) {
+	b, err := getBirthday(guildID, userID)
+	if err != nil || b == nil {
+		return false, err
+	}
+	conf, err := GetConfig(guildID)
+	if err != nil {
+		return false, err
+	}
+	for _, d := range daysToCelebrate(at.In(conf.location())) {
+		if d.Day == b.Day && d.Month == b.Month {
+			return true, nil
+		}
+	}
+	return false, nil
+}

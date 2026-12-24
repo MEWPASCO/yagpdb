@@ -37,9 +37,15 @@
                                 <label>Wears</label>
                                 <select class="form-control pets-look" id="pets-item" name="item">
                                     <option value="">Nothing</option>
-                                    {{range .PetItems}}<option value="{{.Key}}" {{if eq .Key $.Pets.Item}}selected{{end}}>{{.Name}} (from {{.Stage}})</option>{{end}}
+                                    {{range .PetItems}}<option value="{{.Key}}" {{if eq .Key $.Pets.Item}}selected{{end}}>{{.Name}}{{if .Stage}} (from {{.Stage}}){{end}}</option>{{end}}
                                 </select>
                                 <p class="help-block">It puts it on as soon as it's old enough.</p>
+                            </div>
+                            <div class="form-group">
+                                <label>Lives in</label>
+                                <select class="form-control pets-look" id="pets-place" name="place">
+                                    {{range .PetPlaces}}<option value="{{.Key}}" {{if eq .Key $.Pets.Place}}selected{{end}}>{{.Name}}</option>{{end}}
+                                </select>
                             </div>
                         </div>
                         <div class="col-lg-6">
@@ -49,9 +55,9 @@
                                     {{range $i, $s := .PetStages}}<option value="{{$i}}" {{if eq $i 4}}selected{{end}}>{{$s}}</option>{{end}}
                                 </select>
                             </div>
-                            <img id="pets-preview" alt="Preview of the pet" width="640" height="340"
-                                style="width: 100%; max-width: 640px; height: auto; border-radius: 8px;"
-                                src="/manage/{{.ActiveGuild.ID}}/pets/preview.png?kind={{.Pets.Kind}}&color={{.Pets.Color}}&item={{.Pets.Item}}&stage=4">
+                            <img id="pets-preview" alt="Preview of the pet" width="640" height="344"
+                                style="width: 100%; max-width: 640px; height: auto; border-radius: 8px; image-rendering: pixelated;"
+                                src="/manage/{{.ActiveGuild.ID}}/pets/preview.png?kind={{.Pets.Kind}}&color={{.Pets.Color}}&item={{.Pets.Item}}&place={{.Pets.Place}}&stage=4">
                         </div>
                     </div>
                     <div class="row mt-3">
@@ -94,6 +100,10 @@
                         color with <code>mypet color</code> and dress it up with <code>mypet wear</code>. Friends can help to look
                         after it. <code>pets</code> shows the most grown up ones. Staff can change a bad name with
                         <code>mypet renamefor @user Name</code>.
+                        <br>Looking after pets, visits (<code>mypet visit @friend</code>) and walks (<code>mypet walk</code>) bring
+                        coins for clothes, places and furniture in <code>mypet shop</code>. <code>mypet album</code> shows everything
+                        somebody found, and <code>pet garden</code> shows all pets together. There are special things around
+                        Christmas, Easter and Halloween.
                         <br>Adopted so far: <b>{{.PetCount}}</b></p>
                     <button type="submit" class="btn btn-success btn-lg btn-block">Save</button>
                 </div>
@@ -105,7 +115,7 @@
     $(function () {
         $(".pets-look").on("change", function () {
             $("#pets-preview").attr("src", "/manage/{{.ActiveGuild.ID}}/pets/preview.png?" + $.param({
-                kind: $("#pets-kind").val(), color: $("#pets-color").val(), item: $("#pets-item").val(), stage: $("#pets-stage").val()
+                kind: $("#pets-kind").val(), color: $("#pets-color").val(), item: $("#pets-item").val(), place: $("#pets-place").val(), stage: $("#pets-stage").val()
             }));
         });
     });

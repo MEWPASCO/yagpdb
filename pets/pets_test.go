@@ -152,8 +152,8 @@ func TestButtons(t *testing.T) {
 	for _, growth := range []float64{0, 5} {
 		p.Growth = growth
 		for _, b := range buttons(p)[0].(discordgo.ActionsRow).Components {
-			a, owner, ok := parseButton(b.(discordgo.Button).CustomID)
-			if !ok || a == nil || owner != p.OwnerID {
+			key, owner, ok := parseButton(b.(discordgo.Button).CustomID)
+			if !ok || key == "" || owner != p.OwnerID {
 				t.Errorf("%+v", b)
 			}
 		}
@@ -209,7 +209,7 @@ func TestEverythingPaints(t *testing.T) {
 		}
 		for m := Fine; m <= Asleep; m++ {
 			for _, s := range []Stage{Stage(m), Legend} {
-				data, err := paint(look{Kind: k.Key, Color: k.Color, Item: items[int(m)].Key, Stage: s, Mood: m, Hatching: 1, Hour: int(m) * 5}).png()
+				data, err := paint(look{Kind: k.Key, Color: k.Color, Item: items[int(m)].Key, Place: places[int(m)].Key, Stage: s, Mood: m, Hatching: 1, Hour: int(m) * 5}).png()
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -233,7 +233,7 @@ func TestCheck(t *testing.T) {
 		t.Fatal(s, c.Pictures)
 	}
 	for _, change := range []func(c *Config){
-		func(c *Config) { c.Pictures = "http://a.b/1.png" }, func(c *Config) { c.Kind = "x" }, func(c *Config) { c.Item = "x" },
+		func(c *Config) { c.Pictures = "http://a.b/1.png" }, func(c *Config) { c.Kind = "x" }, func(c *Config) { c.Item = "x" }, func(c *Config) { c.Place = "x" },
 		func(c *Config) { c.Timezone = "Mars" }, func(c *Config) { c.Name = "@everyone" }, func(c *Config) { c.Pictures = strings.Repeat("https://a.b/1 ", 7) },
 	} {
 		c := defaultConfig()
@@ -253,7 +253,7 @@ func TestPage(t *testing.T) {
 	}
 	var out strings.Builder
 	err = tmpl.ExecuteTemplate(&out, "cp_pets", map[string]any{
-		"Pets": defaultConfig(), "PetKinds": kinds, "PetColors": furColors, "PetItems": items, "PetStages": stageNames, "PetCount": 3,
+		"Pets": defaultConfig(), "PetKinds": kinds, "PetColors": furColors, "PetItems": items, "PetStages": stageNames, "PetPlaces": places, "PetCount": 3,
 		"ActiveGuild": struct {
 			ID       int64
 			Channels []dstate.ChannelState
@@ -262,7 +262,7 @@ func TestPage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{`value="wolf" selected`, `value="purple" selected`, `"/manage/42/pets/preview.png?`, `from Legend`} {
+	for _, want := range []string{`value="wolf" selected`, `value="purple" selected`, `"/manage/42/pets/preview.png?`, `from Legend`, `value="garden" selected`} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("missing %s", want)
 		}
