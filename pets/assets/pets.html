@@ -69,7 +69,7 @@
                                 </select>
                                 <p class="help-block">It posts when it hatches and grows up.</p>
                             </div>
-                            {{checkbox "surprises" "pets-surprises" "Also post surprises to catch, when people are chatting (every 3 hours at most, for the pets of the members)" .Pets.Surprises}}
+                            {{checkbox "surprises" "pets-surprises" "Also post surprises to catch, when people are chatting (every 6 hours at most, for the pets of the members)" .Pets.Surprises}}
                             {{checkbox "tell_hungry" "pets-hungry" "Also say when it's hungry, once a day at most" .Pets.TellHungry}}
                         </div>
                         <div class="col-lg-6">
@@ -97,7 +97,7 @@
                     {{checkbox "personal" "pets-personal" `<h2 class="card-title">A pet for every member</h2>` .Pets.Personal}}
                 </header>
                 <div class="card-body">
-                    <p>Members get their own with <code>mypet adopt fox Luna</code> and see it with <code>mypet</code>. They choose the
+                    <p>Members get their own with <code>mypet adopt Luna</code> and see it with <code>mypet</code>. They choose the
                         color with <code>mypet color</code> and dress it up with <code>mypet wear</code>. Friends can help to look
                         after it. <code>pets</code> shows the most grown up ones. Staff can change a bad name with
                         <code>mypet renamefor @user Name</code>.
@@ -109,6 +109,7 @@
                         <code>mypet race</code>, a gift every day with <code>mypet daily</code>, <code>mypet quests</code>, and
                         <code>mypet goals</code> unlocks things that can't be bought. Chatting counts once a minute and up to an
                         hour a day, so spamming brings nothing.
+                        <br><code>pet guide</code> posts an explanation of all commands into a channel and pins it.
                         <br>Adopted so far: <b>{{.PetCount}}</b></p>
                     <button type="submit" class="btn btn-success btn-lg btn-block">Save</button>
                 </div>

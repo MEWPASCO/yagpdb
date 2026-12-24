@@ -23,8 +23,8 @@ import (
 // Joining is free and everybody gets something.
 
 const (
-	raceWait   = 45 * time.Second // to join
-	racePause  = 30 * time.Minute // per member
+	raceWait   = 90 * time.Second // to join
+	racePause  = time.Hour        // per member
 	raceMax    = 6
 	raceMin    = 4 // strangers fill up the lanes
 	raceFrames = 40
@@ -244,7 +244,7 @@ func openRace(guildID, channelID, userID int64, now time.Time) error {
 		if err := common.RedisPool.Do(radix.FlatCmd(nil, "RPUSH", key, ends.Unix(), userID)); err != nil {
 			return err
 		}
-		return common.RedisPool.Do(radix.Cmd(nil, "EXPIRE", key, "120"))
+		return common.RedisPool.Do(radix.Cmd(nil, "EXPIRE", key, "300"))
 	})
 	if err != nil {
 		return err

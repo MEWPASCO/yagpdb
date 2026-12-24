@@ -26,17 +26,17 @@ type action struct {
 }
 
 var actions = []*action{
-	{Key: "feed", Label: "Feed", Emoji: "🍖", Cooldown: time.Hour, food: 40, joy: 3, sFood: 5, sJoy: 1, coins: 3, done: []string{
+	{Key: "feed", Label: "Feed", Emoji: "🍖", Cooldown: 4 * time.Hour, food: 40, joy: 3, sFood: 5, sJoy: 1, coins: 3, done: []string{
 		"{who} gave {pet} something tasty. The bowl didn't stand a chance.",
 		"{who} fed {pet}. Nom nom nom.",
 		"{pet} ate everything {who} brought and now looks for more.",
 	}},
-	{Key: "play", Label: "Play", Emoji: "🎾", Cooldown: time.Hour, joy: 25, sJoy: 8, coins: 3, done: []string{
+	{Key: "play", Label: "Play", Emoji: "🎾", Cooldown: 3 * time.Hour, joy: 25, sJoy: 8, coins: 3, done: []string{
 		"{who} threw the ball. {pet} brought back a stick. Close enough.",
 		"{who} and {pet} ran around until both fell over.",
 		"{pet} won against {who}. Again.",
 	}},
-	{Key: "cuddle", Label: "Cuddle", Emoji: "💜", Cooldown: 15 * time.Minute, joy: 10, sJoy: 4, coins: 1, done: []string{
+	{Key: "cuddle", Label: "Cuddle", Emoji: "💜", Cooldown: time.Hour, joy: 10, sJoy: 4, coins: 1, done: []string{
 		"{who} cuddled {pet}. Fluffiness confirmed.",
 		"{pet} got head pats from {who} and melted a little.",
 		"{who} whispered \"who's a good one?\" and {pet} knew the answer.",
@@ -141,7 +141,7 @@ func (p *Pet) wants(a *action) error {
 	return nil
 }
 
-const warmHours = 0.25
+const warmHours = 0.5
 
 func (p *Pet) receive(a *action, who string) string {
 	texts := a.done
@@ -245,6 +245,9 @@ func show(guildID int64, p *Pet, conf *Config, now time.Time, news string) (*car
 			news = eggTexts[rand.Intn(len(eggTexts))]
 		}
 		rows = append(rows, news, "**Hatches in:** about "+duration(p.stageHours(Baby)-p.Growth))
+		if f := p.family(); len(f) > 1 {
+			rows = append(rows, "**Parents:** "+f[0]+" and "+f[1])
+		}
 		if p.OwnerID == 0 {
 			rows = append(rows, "Chat a lot and keep it warm, then it's faster.")
 		} else {
@@ -280,6 +283,9 @@ func show(guildID int64, p *Pet, conf *Config, now time.Time, news string) (*car
 			age += "\n-# Only grows while it's doing well"
 		default:
 			age += "\n-# " + (stage + 1).String() + " in about " + duration(p.stageHours(stage+1)-p.Growth) + ", if it's doing well"
+		}
+		if s := p.special(); s != "" {
+			age += "\n**Special:** " + s
 		}
 		rows = append(rows, age)
 	}
@@ -378,7 +384,11 @@ func (p *Pet) noticeGrowth() string {
 		kind = strings.ToLower(k.Name)
 	}
 	if hatched {
-		return fmt.Sprintf("🎉 The egg hatched! Say hello to **%s**, a tiny %s.", p.Name, kind)
+		text := fmt.Sprintf("🎉 The egg hatched! Say hello to **%s**, a tiny %s.", p.Name, kind)
+		if s := p.special(); s != "" {
+			text += "\n✨ And it is special: **" + s + "**!"
+		}
+		return text
 	}
 	text := fmt.Sprintf("🎉 **%s** grew up: %s!", p.Name, s)
 	if s == Legend && p.OwnerID != 0 {

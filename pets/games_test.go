@@ -71,6 +71,10 @@ func TestStats(t *testing.T) {
 	}
 	for _, k := range kinds {
 		mine[hadKey+k.Key] = 1
+		mine[dexKey+k.Key+":shiny"] = 1
+		for _, p := range patterns {
+			mine[dexKey+k.Key+":"+p.Key] = 1
+		}
 	}
 	got := map[string]bool{}
 	for _, g := range reached(mine) {

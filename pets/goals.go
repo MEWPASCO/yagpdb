@@ -62,7 +62,7 @@ var goals = []Goal{
 	{"decorator", "Interior designer", "🛋️", "Own all the furniture", "furniture", 7, []string{"coins:150"}, false},
 	{"alchemist", "Alchemist", "🧪", "Drink 10 potions", "potion", 10, []string{"color:slime"}, false},
 	{"starcatcher", "Star catcher", "🌠", "Catch 10 surprises", "catch", 10, []string{"item:antenna"}, false},
-	{"zoo", "Zookeeper", "🦓", "Hatch 5 different animals", "kinds", 5, []string{"coins:200"}, false},
+	{"zoo", "Zookeeper", "🦓", "Hatch 3 different animals", "kinds", 3, []string{"coins:200"}, false},
 	{"grownup", "Proud parent", "🦉", "Raise a pet to an adult", "stage", int(Adult), []string{"kind:owl"}, false},
 	{"legend", "Legend", "👑", "Raise a pet to a legend", "stage", int(Legend), []string{"coins:500"}, false},
 	{"myth", "Living myth", "🏰", "With a legend, find all three legendary things on walks", "legendfinds", 3, []string{"place:clouds"}, false},
@@ -71,6 +71,10 @@ var goals = []Goal{
 	{"local", "Local hero", "🏠", "Be active on 30 days", "days", 30, []string{"potion:disco", "coins:150"}, false},
 	{"loyal", "On fire", "🔥", "Be active 14 days in a row", "daystreak", 14, []string{"potion:rainbow", "coins:100"}, false},
 	{"heart", "Heart of the server", "❤️‍🔥", "Be active on 100 days", "days", 100, []string{"color:aurora"}, false},
+	{"family", "Little family", "🪺", "Get an egg together with a friend", "nest", 1, []string{"coins:50"}, false},
+	{"patterns", "Pattern collector", "🎨", "Hatch all 6 patterns", "patterns", 6, []string{"coins:200", "potion:rainbow"}, false},
+	{"shiny", "Lucky one", "✨", "Hatch a shiny pet", "shinies", 1, []string{"coins:150"}, false},
+	{"professor", "Professor", "🔬", "Fill 30 places of your collection", "dex", 30, []string{"coins:300"}, false},
 	{"nightowl", "Night owl", "🌙", "Look at your sleeping pet between 3 and 5 at night", "night", 1, []string{"color:shadow"}, true},
 	{"oldschool", "Old school", "🕹️", "Call your pet Retro", "retro", 1, []string{"color:retro"}, true},
 	{"overfeeder", "Overfeeder", "🍔", "Try to feed a completely full pet 5 times", "full", 5, []string{"coins:25"}, true},
@@ -108,6 +112,12 @@ func (mine things) stat(name string) int {
 		return len(mine.furniture())
 	case "finds":
 		return count(findKey, func(k string) bool { f := findByKey(k); return f != nil && f.Season == always && !f.Legend })
+	case "dex":
+		return mine.dexCount()
+	case "patterns":
+		return mine.patternCount()
+	case "shinies":
+		return mine.shinyCount()
 	case "legendfinds":
 		return count(findKey, func(k string) bool { f := findByKey(k); return f != nil && f.Legend })
 	}
@@ -592,7 +602,7 @@ func wasActive(guildID, userID int64, local time.Time) error {
 			return err
 		}
 		// an active owner makes the pet grow faster, eggs and pets in the stable not
-		if _, err := tx.Exec("UPDATE pets SET growth = growth + $3 WHERE guild_id = $1 AND owner_id = $2 AND growth >= 1", guildID, userID, activeGrowth); err != nil {
+		if _, err := tx.Exec("UPDATE pets SET growth = growth + $3 WHERE guild_id = $1 AND owner_id = $2 AND growth >= 12", guildID, userID, activeGrowth); err != nil {
 			return err
 		}
 		return addThing(tx, guildID, userID, statKey+"days", 1)

@@ -1,10 +1,7 @@
 package pets
 
 import (
-	"bytes"
-	"image/png"
 	"math/rand"
-	"os"
 	"strings"
 	"testing"
 	"time"
@@ -105,7 +102,7 @@ func TestCatalog(t *testing.T) {
 
 func TestOwning(t *testing.T) {
 	p := newPet(5, "Luna", "fox", "orange", start)
-	p.Growth = 5
+	p.Growth = 15
 	hat, bow, beach := itemByKey("wizard"), itemByKey("bow"), placeByKey("Beach")
 	if p.owns(hat, itemKey, nil) || !p.owns(bow, itemKey, nil) || p.owns(beach, placeKey, nil) || p.owns(placeByKey("room"), placeKey, nil) {
 		t.Fatal("a baby has a bow and the garden")
@@ -129,7 +126,7 @@ func TestWalk(t *testing.T) {
 	if p.walk(conf, start) == nil {
 		t.Fatal("an egg went for a walk")
 	}
-	p.Growth = 5
+	p.Growth = 15
 	if p.walk(conf, date(2026, 12, 1).Add(12*time.Hour)) == nil {
 		t.Fatal("walk at night")
 	}
@@ -244,35 +241,5 @@ func TestAlbum(t *testing.T) {
 	}
 	if n := len([]rune(album(full, "x").Description)); n > 4000 {
 		t.Error("too long", n)
-	}
-}
-
-func TestRankCard(t *testing.T) {
-	for link, ok := range map[string]bool{
-		"https://rankcard-iota.vercel.app/rank.png?level=1": true, "http://rankcard-iota.vercel.app/x": false, "https://localhost/": false,
-		"https://rankcard-iota.vercel.app@evil.example/": false, "https://rankcard-iota.vercel.app.evil.example/": false, "https://rankcard-iota.vercel.app:8080/": false,
-	} {
-		if (checkRankLink(link) == nil) != ok {
-			t.Error(link)
-		}
-	}
-	file := os.Getenv("PETS_RANK")
-	if file == "" {
-		t.Skip("PETS_RANK not set")
-	}
-	data, err := os.ReadFile(file)
-	if err != nil {
-		t.Fatal(err)
-	}
-	img, err := png.Decode(bytes.NewReader(data))
-	if err != nil {
-		t.Fatal(err)
-	}
-	out, err := onCard(img, look{Kind: "dog", Color: "ocean", Item: "santa", Stage: Adult, Mood: Happy})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(strings.TrimSuffix(file, ".png")+"-pet.png", out, 0o644); err != nil {
-		t.Fatal(err)
 	}
 }

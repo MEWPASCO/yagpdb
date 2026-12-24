@@ -245,7 +245,7 @@ type offer struct {
 var shelves = []struct {
 	name, prefix string
 	list         []Item
-}{{"Clothes", itemKey, items}, {"Places", placeKey, places}, {"For the room", roomKey, furniture}, {"Potions, for one hour", potionKey, potions}}
+}{{"Clothes", itemKey, items}, {"Places", placeKey, places}, {"For the room", roomKey, furniture}, {"Potions, for three hours", potionKey, potions}}
 
 func offers(s season) []offer {
 	var out []offer
@@ -390,8 +390,8 @@ func buy(guildID, userID int64, key string, now time.Time) (string, error) {
 // Walks
 
 const (
-	walkTime = time.Hour
-	walkRest = 2 * time.Hour // before the next one
+	walkTime = 3 * time.Hour
+	walkRest = 5 * time.Hour // before the next one
 
 	legendCoins = 15 // more from every walk
 )
@@ -570,7 +570,7 @@ func rollEgg(r *rand.Rand, s season) *Color {
 // Visits
 
 const (
-	visitPause = 4 * time.Hour
+	visitPause = 12 * time.Hour
 	visitCoins = 5
 	visitJoy   = 15
 )
@@ -660,6 +660,17 @@ func visit(guildID, userID, hostID int64, now time.Time) (*card, error) {
 	}
 	text := strings.NewReplacer("{a}", guest.Name, "{b}", host.Name).Replace(visitTexts[rand.Intn(len(visitTexts))])
 	rows := []string{text, "**Both got:** " + coins(visitCoins), "**Owners:** " + mention(userID) + " and " + mention(hostID)}
+	if host.Stage() >= Adult && guest.Stage() >= Adult {
+		days, err := dayTogether(guildID, userID, hostID, dayNumber(local))
+		if err != nil {
+			return nil, err
+		}
+		if days >= nestDays {
+			rows = append(rows, "🪺 They really like each other. How about an egg? `nest egg @friend`")
+		} else {
+			rows = append(rows, fmt.Sprintf("**Getting closer:** %d of %d days", days, nestDays))
+		}
+	}
 	if news := did(guildID, userID, local, "visit"); news != "" {
 		rows = append(rows, news)
 	}
@@ -738,7 +749,7 @@ func album(mine things, name string) *discordgo.MessageEmbed {
 	c, d := count(places, placeKey)
 	e, f := count(furniture, roomKey)
 	rows = append(rows, rare, strings.Join([]string{line("Clothes", a, b), line("Places", c, d), line("Furniture", e, f),
-		line("Tricks", mine.stat("tricks"), len(tricks)), line("Animals", mine.stat("kinds"), len(kinds)), line("Goals", reachedGoals, len(goals))}, "\n"),
+		line("Tricks", mine.stat("tricks"), len(tricks)), line("Animals", mine.stat("kinds"), len(kinds)), line("Collection", mine.stat("dex"), dexSize()), line("Goals", reachedGoals, len(goals))}, "\n"),
 		"**Coins:** "+coins(mine[coinsKey]))
 	return reply("📖\u2002Album of "+name, strings.Join(rows, commands.RowGap))
 }

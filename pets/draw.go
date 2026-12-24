@@ -105,12 +105,15 @@ type look struct {
 	Hatching          float64 // 0 to 1, for the cracks in the egg
 	Away              bool    // on a walk
 	Effect            string  // of a potion or a trick
+	Pattern           string
+	Shiny             bool
 }
 
 // paint draws the pet where it lives, and maybe a friend next to it.
 func paint(l look, guests ...look) *canvas {
 	c := newCanvas(sceneWidth, sceneHeight, pixel)
 	c.place(l)
+	c.calm(sceneWidth / 2)
 	if l.Effect == "disco" {
 		c.disco()
 	}
@@ -137,6 +140,7 @@ func paintAll(looks []look, hour int, s season) *canvas {
 	const w, h, perRow = 128, 84, 6
 	c := newCanvas(w, h, 6)
 	c.garden(toneAt(hour), s, false)
+	c.calm(-100)
 	rows := (len(looks) + perRow - 1) / perRow
 	for row := rows - 1; row >= 0; row-- {
 		line := looks[row*perRow : min((row+1)*perRow, len(looks))]
@@ -268,16 +272,20 @@ func (c *canvas) pet(x, y int, l look) {
 	if l.Stage == Legend {
 		c.legend(l, x, top+art.neck, top+art.top, y)
 	}
+	c.rim(left, top, grid)
 	for r, row := range grid {
 		sh := col.shades(float64(r) / float64(len(grid)-1))
 		for i, b := range row {
 			if v, ok := sh[rune(b)]; ok {
-				c.set(left+i, top+r, v)
+				c.set(left+i, top+r, l.marked(v, b, i-art.mid, r, art, len(grid)))
 			}
 		}
 	}
 	if l.Stage == Legend && l.Mood != Asleep {
 		c.gem(l, x, top+art.neck)
+	}
+	if l.Shiny {
+		c.sparkle(x, top, y)
 	}
 	c.wear(l.Item, x, top+art.top, top+art.eyes, top+art.neck, l.Mood == Asleep)
 }
@@ -294,6 +302,11 @@ func (c *canvas) egg(x, y int, col *Color, l look) {
 		left++
 	}
 	c.shadow(left, y, 13)
+	grid := make([][]byte, len(art.rows))
+	for i, r := range art.rows {
+		grid[i] = []byte(r)
+	}
+	c.rim(left, top, grid)
 	for r, row := range art.rows {
 		f := float64(r) / float64(len(art.rows)-1)
 		spots := mix(col.top, col.bottom, f)

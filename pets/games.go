@@ -107,7 +107,7 @@ func pickFish(r *rand.Rand) *Fish {
 	return &fishes[0]
 }
 
-const fishPause = 20 * time.Minute
+const fishPause = time.Hour
 
 func goFishing(guildID, userID int64, now time.Time) (*card, error) {
 	var f *Fish
@@ -158,8 +158,8 @@ func goFishing(guildID, userID int64, now time.Time) (*card, error) {
 // Digging: nine spots, three tries
 
 const (
-	digPause = 3 * time.Hour
-	digTime  = 15 * time.Minute
+	digPause = 6 * time.Hour
+	digTime  = time.Hour
 	digTries = 3
 )
 
@@ -212,7 +212,7 @@ func digCard(userID int64, petName, board, news string) *card {
 	if !over {
 		rows = append(rows, fmt.Sprintf("**Tries left:** %d", left))
 	} else {
-		rows = append(rows, "-# That's all for now, see what else was there. The next time is possible in 3 hours.")
+		rows = append(rows, "-# That's all for now, see what else was there. The next time is possible in 6 hours.")
 	}
 	c := &card{Embed: reply("⛏️\u2002Digging for treasure", strings.Join(rows, commands.RowGap))}
 	for y := range 3 {
@@ -331,7 +331,7 @@ func nextTrick(mine things) *Trick {
 	return nil
 }
 
-const trainPause = 30 * time.Minute
+const trainPause = 2 * time.Hour
 
 func train(guildID, userID int64, now time.Time) (*card, error) {
 	text := ""
@@ -406,7 +406,7 @@ func potionByKey(key string) *Item {
 	return byKey(potions, key+" potion")
 }
 
-const potionTime = time.Hour
+const potionTime = 3 * time.Hour
 
 var potionTexts = map[string]string{
 	"giant":   "{pet} grows, and grows, and GROWS! Please mind the clouds.",

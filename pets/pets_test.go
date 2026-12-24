@@ -25,18 +25,18 @@ func near(a, b float64) bool { return math.Abs(a-b) < 0.01 }
 
 func TestAdvance(t *testing.T) {
 	p := newPet(5, "Luna", "fox", "orange", start)
-	p.advance(start.Add(30 * time.Minute))
+	p.advance(start.Add(6 * time.Hour))
 	if p.Stage() != Egg || p.Food != 80 || !near(p.hatching(), 0.5) {
 		t.Fatalf("egg: %+v", p)
 	}
-	// hatches after 30 more minutes, then 24 hours as a baby
-	p.advance(start.Add(25 * time.Hour))
-	if p.Stage() != Baby || !near(p.Food, 80-24*ownFoodPerHour) || !near(p.Joy, 80-24*joyPerHour) || !near(p.Growth, 25) {
+	// hatches after 6 more hours, then 24 hours as a baby
+	p.advance(start.Add(36 * time.Hour))
+	if p.Stage() != Baby || !near(p.Food, 80-24*ownFoodPerHour) || !near(p.Joy, 80-24*joyPerHour) || !near(p.Growth, 36) {
 		t.Fatalf("baby: %+v", p)
 	}
 	// alone for a year: hungry and sad, but alive, and it stopped growing when it got hungry
 	p.advance(start.Add(24 * 365 * time.Hour))
-	if p.Food != 0 || p.Joy != 0 || !near(p.Growth, 1+55/ownFoodPerHour) {
+	if p.Food != 0 || p.Joy != 0 || !near(p.Growth, 12+55/ownFoodPerHour) {
 		t.Fatalf("alone: %+v", p)
 	}
 	old := *p
@@ -149,7 +149,7 @@ func TestNames(t *testing.T) {
 
 func TestButtons(t *testing.T) {
 	p := newPet(123456789012345678, "Luna", "fox", "orange", start)
-	for _, growth := range []float64{0, 5} {
+	for _, growth := range []float64{0, 15} {
 		p.Growth = growth
 		for _, b := range buttons(p)[0].(discordgo.ActionsRow).Components {
 			key, owner, ok := parseButton(b.(discordgo.Button).CustomID)
@@ -167,7 +167,7 @@ func TestButtons(t *testing.T) {
 
 func TestForm(t *testing.T) {
 	p := newPet(1, "Luna", "fox", "orange", start)
-	p.Growth = 5
+	p.Growth = 15
 	c := &card{Embed: &discordgo.MessageEmbed{Title: "x"}, Buttons: buttons(p)}
 	contentType, body, err := c.form()
 	if err != nil || contentType != "application/json" || !bytes.Contains(body, []byte(`"attachments":[]`)) {

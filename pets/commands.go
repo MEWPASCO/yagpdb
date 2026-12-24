@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"math/rand"
 	"strings"
 	"time"
 
@@ -29,7 +30,7 @@ func (p *Plugin) AddCommands() {
 		commands.RegisterSlashCommandsContainer(container, true, func(gs *dstate.GuildSet) ([]int64, error) { return nil, nil })
 	}
 
-	server := []*commands.YAGCommand{cmdServerShow, cmdGarden}
+	server := []*commands.YAGCommand{cmdServerShow, cmdGarden, cmdGuide}
 	own := []*commands.YAGCommand{cmdShow, cmdAdopt, cmdRename, cmdColor, cmdWear, cmdPlace, cmdWalk, cmdVisit, cmdShop, cmdAlbum, cmdRelease, cmdRenameFor,
 		cmdFish, cmdDig, cmdTrick, cmdPotion, cmdRace, cmdGoals, cmdQuests, cmdDaily, cmdStable, cmdBless} // 25 with feed, play and cuddle, more isn't possible
 	for _, a := range actions {
@@ -38,6 +39,7 @@ func (p *Plugin) AddCommands() {
 	}
 	add("The pet of this server, it lives from your chatting", "pet", server)
 	add("Your own little pet", "mypet", own)
+	add("Eggs with two parents, the family of your pet and your collection", "nest", []*commands.YAGCommand{cmdNest, cmdNestEgg, cmdNestDex})
 	commands.AddRootCommands(p, cmdList)
 }
 
@@ -72,7 +74,7 @@ func kindList(mine things) string {
 			later = append(later, k.Emoji+"\u2002"+k.Name+": "+g.Text)
 		}
 	}
-	text := "**Animals:** " + strings.Join(have, ", ")
+	text := "**Can hatch:** " + strings.Join(have, ", ")
 	if len(later) > 0 {
 		text += commands.RowGap + "**You can still unlock:**\n" + strings.Join(later, "\n")
 	}
@@ -144,8 +146,8 @@ func ownPet(data *dcmd.Data) (*Pet, things, error) {
 }
 
 func howToAdopt(mine things) string {
-	return "**Adopt one:** `mypet adopt fox Luna`" + commands.RowGap + kindList(mine) + commands.RowGap +
-		"-# It starts as an egg. Feed it, play with it, and it grows up."
+	return "**Adopt one:** `mypet adopt Luna`\nYou choose the name. The animal, the color and maybe something special are a surprise!" + commands.RowGap + kindList(mine) + commands.RowGap +
+		"-# It starts as an egg. Feed it, play with it, and it grows up. One at a time: the next one once it's an adult."
 }
 
 func off() any {
@@ -235,8 +237,8 @@ func careCommand(a *action, server bool) *commands.YAGCommand {
 
 var cmdAdopt = &commands.YAGCommand{
 	Name:        "Adopt",
-	Description: "Get a pet, for example: fox Luna",
-	Arguments:   []*dcmd.ArgDef{{Name: "Animal", Type: dcmd.String, Choices: choices(kinds, func(k Kind) (string, string) { return k.Name, k.Key })}, {Name: "Name", Type: dcmd.String}},
+	Description: "Get an egg, you choose the name and the rest is a surprise",
+	Arguments:   []*dcmd.ArgDef{{Name: "Name", Type: dcmd.String}},
 	RunFunc: func(data *dcmd.Data) (any, error) {
 		guildID, now := data.GuildData.GS.ID, time.Now()
 		conf, err := GetConfig(guildID)
@@ -250,27 +252,25 @@ var cmdAdopt = &commands.YAGCommand{
 		if err != nil {
 			return nil, err
 		}
-		if data.Args[0].Value == nil || data.Args[1].Value == nil {
-			return reply("Which pet would you like?", howToAdopt(mine)), nil
+		text := strings.TrimSpace(data.Args[0].Str())
+		if text == "" {
+			return reply("What should it be called?", howToAdopt(mine)), nil
 		}
-		kind := kindByKey(strings.TrimSpace(data.Args[0].Str()))
-		if kind == nil {
-			return reply("I don't know that animal", howToAdopt(mine)), nil
+		// "fox Luna", as it was before
+		if first, rest, ok := strings.Cut(text, " "); ok && kindByKey(first) != nil {
+			text = rest
 		}
-		if g := goalByKey(kind.Goal); g != nil && mine[kindKey+kind.Key] == 0 {
-			return reply("That one is special", "**"+kind.Name+"** has to be unlocked first."+commands.RowGap+"**How:** "+g.Text), nil
-		}
-		name, ok := cleanName(data.Args[1].Str())
+		name, ok := cleanName(text)
 		if !ok {
 			return badName(), nil
 		}
 
-		p := newPet(data.Author.ID, name, kind.Key, kind.Color, now)
-		moved, err := adopt(p, guildID)
+		p := surpriseEgg(rand.New(rand.NewSource(rand.Int63())), data.Author.ID, name, mine, now)
+		moved, err := adopt(p, guildID, dayNumber(now.In(conf.location())))
 		if err != nil {
 			return finish(nil, err)
 		}
-		news := "🎉 " + mention(p.OwnerID) + " adopted **" + name + "**! For now it's an egg."
+		news := "🎉 " + mention(p.OwnerID) + " adopted **" + name + "**! What will hatch? Nobody knows."
 		if moved {
 			news += "\nYour other pet naps in the stable now: `mypet stable`"
 		}
@@ -462,7 +462,7 @@ var cmdPlace = &commands.YAGCommand{
 
 var cmdWalk = &commands.YAGCommand{
 	Name:        "Walk",
-	Description: "Sends your pet on a walk for an hour, it brings something home",
+	Description: "Sends your pet on a walk for three hours, it brings something home",
 	RunFunc: func(data *dcmd.Data) (any, error) {
 		return finish(startWalk(data.GuildData.GS.ID, data.Author.ID, data.Author.ID, time.Now()))
 	},
@@ -604,7 +604,7 @@ func (g *Goal) how() string {
 
 var cmdFish = &commands.YAGCommand{
 	Name:        "Fish",
-	Description: "Your pet goes fishing, every 20 minutes",
+	Description: "Your pet goes fishing, every hour",
 	RunFunc: func(data *dcmd.Data) (any, error) {
 		return finish(goFishing(data.GuildData.GS.ID, data.Author.ID, time.Now()))
 	},
@@ -639,7 +639,7 @@ var cmdTrick = &commands.YAGCommand{
 var cmdPotion = &commands.YAGCommand{
 	Name:        "Potion",
 	Aliases:     []string{"potions", "drink"},
-	Description: "Gives your pet a potion. Strange things happen for an hour",
+	Description: "Gives your pet a potion. Strange things happen for three hours",
 	Arguments:   []*dcmd.ArgDef{{Name: "Potion", Type: dcmd.String, Choices: choices(potions, itemChoice)}},
 	RunFunc: func(data *dcmd.Data) (any, error) {
 		it := potionByKey(data.Args[0].Str())

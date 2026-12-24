@@ -192,7 +192,7 @@ func (c *card) contentType() string {
 
 // Buttons
 
-var moreButtons = map[string]bool{"walk": true, "shop": true, "buy": true, "fish": true, "dig": true, "train": true, "quests": true, "goals": true, "title": true, "race": true, "catch": true}
+var moreButtons = map[string]bool{"walk": true, "shop": true, "buy": true, "fish": true, "dig": true, "train": true, "quests": true, "goals": true, "title": true, "race": true, "catch": true, "egg": true, "birth": true}
 
 // parseButton knows the keys of the actions, moreButtons and the nine spots dig0 to dig8.
 func parseButton(id string) (key string, ownerID int64, ok bool) {
@@ -260,6 +260,10 @@ func handleButton(evt *eventsystem.EventData) {
 		c, err = joinRace(ic.GuildID, ownerID, userID, now) // the id is the channel here
 	case "catch":
 		c, err = catch(ic.GuildID, ownerID, userID, now)
+	case "egg":
+		c, err = layEggs(ic.GuildID, ownerID, userID, now)
+	case "birth":
+		c, err = birthColor(ic.GuildID, ownerID, userID, now)
 	case "title":
 		if values := ic.MessageComponentData().Values; ownerID != userID {
 			err = refusal("Those are the goals of somebody else. See yours with `mypet goals`.")

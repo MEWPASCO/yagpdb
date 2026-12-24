@@ -34,8 +34,8 @@ var surprises = []surprise{
 
 const (
 	surpriseChance = 40            // one of so many active minutes
-	surprisePause  = 3 * time.Hour // at least
-	surpriseTime   = time.Hour     // then it's gone
+	surprisePause  = 6 * time.Hour // at least
+	surpriseTime   = 3 * time.Hour // then it's gone
 )
 
 func maybeSurprise(guildID int64, conf *Config) error {
@@ -152,11 +152,45 @@ func resting(db queryer, guildID, userID int64) ([]*Pet, []int64, error) {
 	return out, ids, rows.Err()
 }
 
-// adopt brings a new egg home. The pet that was there moves to the stable.
-func adopt(p *Pet, guildID int64) (moved bool, err error) {
+// stillGrowing is a pet that has to grow up before the next one can be adopted, nil if there is
+// none. The ones from a nest don't count, nobody claimed them.
+func stillGrowing(all []*Pet) *Pet {
+	for _, p := range all {
+		if p.Family == "" && p.Stage() < Adult {
+			return p
+		}
+	}
+	return nil
+}
+
+// adopt brings a new egg home. Only one at a time: the others have to be adults, and the one that
+// was at home moves to the stable.
+func adopt(p *Pet, guildID int64, today int) (moved bool, err error) {
 	err = common.SqlTX(func(tx *sql.Tx) error {
 		all, _, err := resting(tx, guildID, p.OwnerID)
 		if err != nil {
+			return err
+		}
+		home := &Pet{}
+		err = tx.QueryRow("SELECT "+petColumns+" FROM pets WHERE guild_id = $1 AND owner_id = $2 FOR UPDATE", guildID, p.OwnerID).Scan(home.fields()...)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		mine := all
+		if err == nil {
+			mine = append([]*Pet{home}, all...)
+		}
+		if small := stillGrowing(mine); small != nil {
+			return refusal(fmt.Sprintf("One at a time! **%s** needs you first. You can adopt another pet once it's an adult.", small.Name))
+		}
+		things, err := getThings(tx, guildID, p.OwnerID)
+		if err != nil {
+			return err
+		}
+		if left := things[adoptKey] + adoptRest - today; things[adoptKey] > 0 && left > 0 { // or somebody lets pets go until they like one
+			return refusal("You adopted a pet not long ago. The next egg is there in " + duration(float64(left)*24) + ".")
+		}
+		if err := set(tx, guildID, p.OwnerID, adoptKey, today); err != nil {
 			return err
 		}
 		if moved, err = rest(tx, guildID, p.OwnerID); err != nil {
@@ -199,7 +233,7 @@ func swap(guildID, userID int64, name string, now time.Time) (*card, error) {
 			if _, err := rest(tx, guildID, userID); err != nil {
 				return err
 			}
-			p.UpdatedAt = now // no time passed for it
+			p.nap(now)
 			added, err := p.insert(tx, guildID)
 			if err == nil && !added {
 				err = refusal("That was a bit too fast. Try it again.")
@@ -228,7 +262,7 @@ func stableCard(guildID, userID int64, now time.Time) (*card, error) {
 		return nil, err
 	}
 	if len(all) == 0 {
-		return nil, refusal("Your stable is empty. Adopt another pet, then the one you have moves in here and takes a nap: `mypet adopt cat Mimi`")
+		return nil, refusal("Your stable is empty. Eggs from two parents wait here, see `nest`. And once your pet is an adult you can adopt another one, then the first one moves in here.")
 	}
 	mine, err := getThings(common.PQ, guildID, userID)
 	if err != nil {
@@ -238,6 +272,7 @@ func stableCard(guildID, userID int64, now time.Time) (*card, error) {
 	var looks []look
 	var lines []string
 	for _, p := range all {
+		p.nap(now)
 		l := p.look(Asleep, local, mine)
 		l.Effect = ""
 		looks = append(looks, l)
@@ -245,7 +280,7 @@ func stableCard(guildID, userID int64, now time.Time) (*card, error) {
 		if k := kindByKey(p.Kind); k != nil && p.Stage() != Egg {
 			emoji = k.Emoji
 		}
-		lines = append(lines, fmt.Sprintf("%s\u2002**%s:** %s", emoji, p.Name, p.Stage()))
+		lines = append(lines, fmt.Sprintf("%s\u2002**%s:** %s", emoji, p.Name, p.napText(now)))
 	}
 	picture, err := paintAll(looks, local.Hour(), seasonAt(local)).png()
 	if err != nil {
@@ -256,7 +291,7 @@ func stableCard(guildID, userID int64, now time.Time) (*card, error) {
 			Title: "🏡\u2002Your stable",
 			Description: strings.Join([]string{
 				strings.Join(lines, "\n"),
-				"They sleep, and the time stands still for them.",
+				"They sleep, and the time stands still for them. Only eggs keep going.",
 				"**Bring one home:** `mypet stable " + all[0].Name + "`",
 				fmt.Sprintf("-# %d of %d places taken", len(all), stableSize),
 			}, commands.RowGap),
