@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/botlabs-gg/yagpdb/v2/lib/discordgo"
 )
 
 func TestEggOfTwo(t *testing.T) {
@@ -119,31 +121,122 @@ func TestCollection(t *testing.T) {
 	}
 }
 
-// Every command in the guide has to exist.
+// Every command in the guide has to exist, and every page has to fit and be reachable.
 func TestGuide(t *testing.T) {
-	c := guideCard("--")
-	text := c.Embed.Description
-	if n := len([]rune(text)); n > 4096 {
-		t.Error("too long", n)
-	}
-	if strings.Contains(text, "`!") || strings.Contains(text, `\u`) || !strings.Contains(text, "`--mypet adopt Luna`") {
-		t.Error(text)
-	}
 	src := ""
 	for _, f := range []string{"commands.go", "nest.go"} {
 		b, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatal(err)
 		}
-		src += string(b)
+		src += strings.ToLower(string(b))
 	}
 	for _, a := range actions {
-		src += `"` + a.Label + `"`
+		src += `"` + a.Key + `"`
 	}
-	for _, m := range regexp.MustCompile("`(?:--(?:mypet|nest|pet) )?([a-z]+)").FindAllStringSubmatch(text, -1) {
-		if !strings.Contains(strings.ToLower(src), `"`+m[1]+`"`) {
-			t.Error("no command", m[0])
+	for _, p := range guidePages {
+		if len([]rune(p.title)) > 100 || len([]rune(p.short)) > 100 {
+			t.Error("too long for the menu", p.title)
 		}
+	}
+	cards := []*card{guideCard("--")}
+	for n := range guidePages {
+		cards = append(cards, guidePage(n, "--"))
+	}
+	for _, c := range cards {
+		text := c.Embed.Description
+		if len([]rune(text)) > 4096 || strings.ContainsAny(text, "«»") || strings.Contains(text, `\u`) || strings.Count(text, "`")%2 != 0 {
+			t.Error(text)
+		}
+		for _, m := range regexp.MustCompile("`--(?:(?:mypet|nest|pet) )?([a-z]+)").FindAllStringSubmatch(text, -1) {
+			if m[1] != "mypet" && m[1] != "nest" && m[1] != "pet" && !strings.Contains(src, `"`+m[1]+`"`) {
+				t.Error("no command", m[0])
+			}
+		}
+		ids := map[string]bool{}
+		for _, row := range c.Buttons {
+			for _, x := range row.(discordgo.ActionsRow).Components {
+				id, off := "", false
+				switch x := x.(type) {
+				case discordgo.Button:
+					id, off = x.CustomID, x.Disabled
+				case discordgo.SelectMenu:
+					id = x.CustomID
+					if len(x.Options) != len(guidePages) || len(x.Options) > 25 {
+						t.Error("menu")
+					}
+				}
+				if _, _, ok := parseButton(id); !ok && !off || ids[id] {
+					t.Error("button", id)
+				}
+				ids[id] = true
+			}
+		}
+	}
+}
+
+func TestWildEgg(t *testing.T) {
+	locked, rare, pattern, shiny := 0, 0, 0, 0
+	const n = 20000
+	for i := range int64(n) {
+		p, other := wildEgg(i, 1, "a", nil, start), wildEgg(i, 2, "b", things{kindKey + "duck": 1}, start)
+		if p.Color != other.Color {
+			t.Fatal("the picture would show the wrong color")
+		}
+		if left := eggHours - p.Growth; left < 8 || left > 24 || p.hatching() != 0 {
+			t.Fatal("hatches after", left)
+		}
+		c := colorByKey(p.Color)
+		if c.Goal != "" || c.Season != always {
+			t.Fatal(p.Color)
+		}
+		locked += b2i(kindByKey(p.Kind).Goal != "")
+		rare += b2i(c.Special)
+		pattern += b2i(p.Pattern != "")
+		shiny += b2i(p.Shiny)
+	}
+	if locked < n*4/100 || locked > n*9/100 || rare < n*13/100 || rare > n*17/100 || pattern < n*33/100 || pattern > n*37/100 || shiny < n*2/100 || shiny > n*4/100 {
+		t.Error(locked, rare, pattern, shiny)
+	}
+}
+
+func TestCharacters(t *testing.T) {
+	a, lazy, shy := newPet(1, "a", "cat", "red", start), newPet(1, "b", "cat", "red", start), newPet(1, "c", "cat", "red", start)
+	lazy.Trait, shy.Trait = "lazy", "shy"
+	for _, p := range []*Pet{a, lazy, shy} {
+		p.Growth, p.Joy = 100, 30
+		p.advance(start.Add(24 * time.Hour))
+		p.receive(actionByKey("cuddle"), "x")
+	}
+	if lazy.Food <= a.Food || shy.Joy <= a.Joy {
+		t.Error(a, lazy, shy)
+	}
+	for _, x := range traits {
+		if x.bonus == "" || len(x.texts) < 3 || traitByKey(x.Key) == nil {
+			t.Error(x.Key)
+		}
+	}
+	r := rand.New(rand.NewSource(1))
+	for range 1000 {
+		if d := momentPause(r, "lazy"); d < 48*time.Hour || d > 120*time.Hour {
+			t.Fatal(d)
+		}
+	}
+	for _, m := range moments {
+		if m.potion != "" && potionByKey(m.potion) == nil || !strings.Contains(m.text, "{pet}") {
+			t.Error(m.text)
+		}
+	}
+	// the hints of an egg change while it waits
+	egg, seen := surpriseEgg(r, 1, "Luna", nil, start), map[string]bool{}
+	for h := range 30 {
+		egg.advance(start.Add(time.Duration(h) * time.Hour))
+		if egg.Stage() == Egg {
+			seen[egg.hint()] = true
+		}
+	}
+	if len(seen) != 4 || egg.Stage() != Baby {
+		t.Error(seen, egg.Stage())
 	}
 }
 

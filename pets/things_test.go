@@ -123,21 +123,21 @@ func TestOwning(t *testing.T) {
 func TestWalk(t *testing.T) {
 	conf := defaultConfig()
 	p := newPet(5, "Luna", "fox", "orange", start)
-	if p.walk(conf, start) == nil {
+	if p.walk(conf, start, 120) == nil {
 		t.Fatal("an egg went for a walk")
 	}
 	p.Growth = 15
-	if p.walk(conf, date(2026, 12, 1).Add(12*time.Hour)) == nil {
+	if p.walk(conf, date(2026, 12, 1).Add(12*time.Hour), 120) == nil {
 		t.Fatal("walk at night")
 	}
-	if err := p.walk(conf, start); err != nil || !p.Walking {
+	if err := p.walk(conf, start, 120); err != nil || !p.Walking {
 		t.Fatal(err)
 	}
-	if p.walk(conf, start) == nil {
+	if p.walk(conf, start, 120) == nil {
 		t.Fatal("two walks at once")
 	}
 	p.Walking = false
-	if p.walk(conf, start.Add(walkTime+walkRest-time.Minute)) == nil || p.walk(conf, start.Add(walkTime+walkRest)) != nil {
+	if p.walk(conf, start.Add(walkTime+walkRest-time.Minute), 120) == nil || p.walk(conf, start.Add(walkTime+walkRest), 120) != nil {
 		t.Fatal("rest")
 	}
 }
@@ -195,8 +195,19 @@ func TestFinds(t *testing.T) {
 			t.Fatal("got something twice")
 		}
 	}
-	if c := rollEgg(r, christmas); c == nil || c.Key != "candy" {
-		t.Fatal("no candy at Christmas")
+	candy := 0
+	for range 4000 {
+		if c := rollEgg(r, christmas); c != nil && c.Key == "candy" {
+			candy++
+		}
+	}
+	if candy < 850 || candy > 1150 {
+		t.Error("candy at Christmas", candy)
+	}
+	for range 1000 {
+		if m := walkMinutes(); m < 120 || m > 300 {
+			t.Fatal("walk", m)
+		}
 	}
 }
 

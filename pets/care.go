@@ -99,9 +99,13 @@ func care(guildID, ownerID, userID int64, a *action, conf *Config, now time.Time
 		if left > 0 {
 			return refusal(fmt.Sprintf("%s remembers your last visit. You can do that again <t:%d:R>.", p.Name, now.Add(left).Unix()))
 		}
+		n := a.coins
+		if a.Key == "play" && p.Trait == "cheeky" {
+			n += cheekyWin
+		}
 		err = addVisit(tx, guildID, ownerID, userID)
 		if err == nil && conf.Personal {
-			err = earn(tx, guildID, userID, a.coins)
+			err = earn(tx, guildID, userID, n)
 		}
 		if err != nil {
 			unlock(key)
@@ -109,7 +113,7 @@ func care(guildID, ownerID, userID int64, a *action, conf *Config, now time.Time
 		}
 		text = p.receive(a, mention(userID))
 		if conf.Personal {
-			text += fmt.Sprintf("\u2002+%d %s", a.coins, coinEmoji)
+			text += fmt.Sprintf("\u2002+%d %s", n, coinEmoji)
 		}
 		return nil
 	})
@@ -153,6 +157,9 @@ func (p *Pet) receive(a *action, who string) string {
 		if p.OwnerID == 0 {
 			food, joy = a.sFood, a.sJoy
 		}
+		if a.Key == "cuddle" && p.Trait == "shy" {
+			joy += shyJoy
+		}
 		p.Food = min(max(p.Food+food, 0), 100)
 		p.Joy = min(p.Joy+joy, 100)
 	}
@@ -180,8 +187,6 @@ var moodTexts = map[Mood][]string{
 }
 
 var walkTexts = []string{"{pet} is out exploring.", "{pet} follows a very interesting smell.", "{pet} met a squirrel. This may take a while."}
-
-var eggTexts = []string{"Something is moving in there!", "It's warm and wobbles a little.", "If you're quiet, you can hear a tiny snore."}
 
 func bar(v float64) string {
 	n := int(math.Round(v / 10))
@@ -242,9 +247,12 @@ func show(guildID int64, p *Pet, conf *Config, now time.Time, news string) (*car
 	if stage == Egg {
 		title = "🥚\u2002" + p.Name
 		if news == "" {
-			news = eggTexts[rand.Intn(len(eggTexts))]
+			news = p.hint()
 		}
-		rows = append(rows, news, "**Hatches in:** about "+duration(p.stageHours(Baby)-p.Growth))
+		rows = append(rows, news)
+		if p.OwnerID == 0 || p.Family != "" { // the others are a surprise
+			rows = append(rows, "**Hatches in:** about "+duration(p.stageHours(Baby)-p.Growth))
+		}
 		if f := p.family(); len(f) > 1 {
 			rows = append(rows, "**Parents:** "+f[0]+" and "+f[1])
 		}
@@ -256,6 +264,9 @@ func show(guildID int64, p *Pet, conf *Config, now time.Time, news string) (*car
 	} else {
 		if news == "" {
 			texts := moodTexts[mood]
+			if t := traitByKey(p.Trait); t != nil && (mood == Fine || mood == Happy) && rand.Intn(2) == 0 {
+				texts = t.texts
+			}
 			if p.Walking {
 				texts = walkTexts
 			}
@@ -283,6 +294,9 @@ func show(guildID int64, p *Pet, conf *Config, now time.Time, news string) (*car
 			age += "\n-# Only grows while it's doing well"
 		default:
 			age += "\n-# " + (stage + 1).String() + " in about " + duration(p.stageHours(stage+1)-p.Growth) + ", if it's doing well"
+		}
+		if t := traitByKey(p.Trait); t != nil {
+			age += "\n**Character:** " + t.Name + "\n-# " + strings.ToUpper(t.bonus[:1]) + t.bonus[1:]
 		}
 		if s := p.special(); s != "" {
 			age += "\n**Special:** " + s
@@ -385,6 +399,9 @@ func (p *Pet) noticeGrowth() string {
 	}
 	if hatched {
 		text := fmt.Sprintf("🎉 The egg hatched! Say hello to **%s**, a tiny %s.", p.Name, kind)
+		if t := traitByKey(p.Trait); t != nil {
+			text += " It's a " + strings.ToLower(t.Name) + " one."
+		}
 		if s := p.special(); s != "" {
 			text += "\n✨ And it is special: **" + s + "**!"
 		}

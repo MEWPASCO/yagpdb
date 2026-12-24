@@ -147,7 +147,7 @@ func ownPet(data *dcmd.Data) (*Pet, things, error) {
 
 func howToAdopt(mine things) string {
 	return "**Adopt one:** `mypet adopt Luna`\nYou choose the name. The animal, the color and maybe something special are a surprise!" + commands.RowGap + kindList(mine) + commands.RowGap +
-		"-# It starts as an egg. Feed it, play with it, and it grows up. One at a time: the next one once it's an adult."
+		"-# It starts as an egg. Feed it, play with it, and it grows up. Wild eggs show up in the pet channel later."
 }
 
 func off() any {
@@ -188,6 +188,11 @@ func view(data *dcmd.Data, ownerID int64) (any, error) {
 	news := ""
 	if local := now.In(conf.location()); ownerID == data.Author.ID && p.Stage() != Egg && !p.Walking && local.Hour() >= 3 && local.Hour() < 5 {
 		news = did(guildID, ownerID, local, "night")
+	}
+	if news == "" && ownerID == data.Author.ID {
+		if p, news, err = maybeMoment(guildID, p, conf, now); err != nil {
+			return nil, err
+		}
 	}
 	return finish(showOwn(guildID, p, conf, now, news))
 }
@@ -266,14 +271,10 @@ var cmdAdopt = &commands.YAGCommand{
 		}
 
 		p := surpriseEgg(rand.New(rand.NewSource(rand.Int63())), data.Author.ID, name, mine, now)
-		moved, err := adopt(p, guildID, dayNumber(now.In(conf.location())))
-		if err != nil {
+		if err := adopt(p, guildID, dayNumber(now.In(conf.location()))); err != nil {
 			return finish(nil, err)
 		}
 		news := "🎉 " + mention(p.OwnerID) + " adopted **" + name + "**! What will hatch? Nobody knows."
-		if moved {
-			news += "\nYour other pet naps in the stable now: `mypet stable`"
-		}
 		return finish(show(guildID, p, conf, now, join(news, retro(guildID, p.OwnerID, name, now))))
 	},
 }
@@ -462,7 +463,7 @@ var cmdPlace = &commands.YAGCommand{
 
 var cmdWalk = &commands.YAGCommand{
 	Name:        "Walk",
-	Description: "Sends your pet on a walk for three hours, it brings something home",
+	Description: "Sends your pet on a walk for 2 to 5 hours, it brings something home",
 	RunFunc: func(data *dcmd.Data) (any, error) {
 		return finish(startWalk(data.GuildData.GS.ID, data.Author.ID, data.Author.ID, time.Now()))
 	},

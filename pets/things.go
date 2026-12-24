@@ -390,7 +390,8 @@ func buy(guildID, userID int64, key string, now time.Time) (string, error) {
 // Walks
 
 const (
-	walkTime = 3 * time.Hour
+	walkTime = 2 * time.Hour // and up to three more
+	walkLong = 4 * 60        // minutes, then there is a second chance to find something
 	walkRest = 5 * time.Hour // before the next one
 
 	legendCoins = 15 // more from every walk
@@ -400,7 +401,7 @@ func (p *Pet) away() refusal {
 	return refusal(fmt.Sprintf("%s is on a walk and comes back <t:%d:R>.", p.Name, p.WalkUntil.Unix()))
 }
 
-func (p *Pet) walk(conf *Config, now time.Time) error {
+func (p *Pet) walk(conf *Config, now time.Time, minutes int) error {
 	hour := now.In(conf.location()).Hour()
 	switch {
 	case p.Walking:
@@ -414,9 +415,11 @@ func (p *Pet) walk(conf *Config, now time.Time) error {
 	case now.Before(p.WalkUntil.Add(walkRest)):
 		return refusal(fmt.Sprintf("%s still has tired paws. The next walk is possible <t:%d:R>.", p.Name, p.WalkUntil.Add(walkRest).Unix()))
 	}
-	p.Walking, p.WalkUntil = true, now.Add(walkTime)
+	p.Walking, p.WalkMinutes, p.WalkUntil = true, minutes, now.Add(time.Duration(minutes)*time.Minute)
 	return nil
 }
+
+func walkMinutes() int { return int(walkTime/time.Minute) + rand.Intn(13)*15 }
 
 type loot struct {
 	coins int
@@ -500,7 +503,17 @@ func (p *Pet) comeHome(tx *sql.Tx, guildID int64, s season) error {
 	if err != nil {
 		return err
 	}
-	l := findThings(rand.New(rand.NewSource(rand.Int63())), mine, s, p.Stage() == Legend)
+	r := rand.New(rand.NewSource(rand.Int63()))
+	l := findThings(r, mine, s, p.Stage() == Legend)
+	if p.WalkMinutes >= walkLong && l.find == nil && l.offer == nil && l.color == nil {
+		l = findThings(r, mine, s, p.Stage() == Legend)
+	}
+	if p.WalkMinutes > 0 {
+		l.coins = l.coins * p.WalkMinutes / 180
+	}
+	if p.Trait == "brave" {
+		l.coins += braveWalk
+	}
 	if p.Stage() == Legend { // legends know the good places
 		l.coins += legendCoins
 	}
@@ -535,7 +548,7 @@ func startWalk(guildID, ownerID, userID int64, now time.Time) (*card, error) {
 	if ownerID != userID {
 		return nil, refusal("Only " + mention(ownerID) + " can go for a walk with this pet.")
 	}
-	p, err := withPet(guildID, ownerID, conf, now, func(_ *sql.Tx, p *Pet) error { return p.walk(conf, now) })
+	p, err := withPet(guildID, ownerID, conf, now, func(_ *sql.Tx, p *Pet) error { return p.walk(conf, now, walkMinutes()) })
 	if errors.Is(err, errNoPet) {
 		err = noPet(ownerID, userID)
 	}
@@ -545,13 +558,16 @@ func startWalk(guildID, ownerID, userID int64, now time.Time) (*card, error) {
 	return showOwn(guildID, p, conf, now, join("**"+p.Name+"** is off for a walk. Who knows what it brings home?", did(guildID, userID, now.In(conf.location()), "walk")))
 }
 
-// A lucky egg: the first pet of a member can hatch in a special color, and in a season it always does.
+// A lucky egg: the first pet of a member can hatch in a special color, in a season more often.
 
-const luckyPercent = 8
+const (
+	luckyPercent = 8
+	seasonEgg    = 4 // one of so many
+)
 
 func rollEgg(r *rand.Rand, s season) *Color {
 	for i := range furColors {
-		if c := &furColors[i]; c.Special && c.Season != always && c.Season == s {
+		if c := &furColors[i]; c.Special && c.Season != always && c.Season == s && r.Intn(seasonEgg) == 0 {
 			return c
 		}
 	}

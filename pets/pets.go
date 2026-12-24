@@ -129,10 +129,12 @@ INSERT INTO pets_things (guild_id, owner_id, key, amount)
 	ON CONFLICT DO NOTHING;
 `, `
 ALTER TABLE pets ADD COLUMN IF NOT EXISTS pattern TEXT NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS shiny BOOLEAN NOT NULL DEFAULT false,
-	ADD COLUMN IF NOT EXISTS family TEXT NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS birth_color TEXT NOT NULL DEFAULT '';
+	ADD COLUMN IF NOT EXISTS family TEXT NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS birth_color TEXT NOT NULL DEFAULT '',
+	ADD COLUMN IF NOT EXISTS trait TEXT NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS walk_minutes INT NOT NULL DEFAULT 0;
 `, `
 ALTER TABLE pets_stable ADD COLUMN IF NOT EXISTS pattern TEXT NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS shiny BOOLEAN NOT NULL DEFAULT false,
-	ADD COLUMN IF NOT EXISTS family TEXT NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS birth_color TEXT NOT NULL DEFAULT '';
+	ADD COLUMN IF NOT EXISTS family TEXT NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS birth_color TEXT NOT NULL DEFAULT '',
+	ADD COLUMN IF NOT EXISTS trait TEXT NOT NULL DEFAULT '', ADD COLUMN IF NOT EXISTS walk_minutes INT NOT NULL DEFAULT 0;
 `, `
 -- on how many days the pets of two members met, a is the smaller id
 CREATE TABLE IF NOT EXISTS pets_pairs (
@@ -238,7 +240,8 @@ const (
 	Asleep
 )
 
-// An adopted egg takes half a day, one with two parents three days. It starts under zero.
+// An egg hatches here. Those of members start lower, so they take 8 to 24 hours, and three days
+// with two parents.
 const (
 	eggHours  = 12.0
 	nestHours = 72.0
@@ -279,6 +282,9 @@ type Pet struct {
 	Shiny      bool
 	Family     string // parents and grandparents, see family()
 	BirthColor string // what it hatched with
+	Trait      string // its character
+
+	WalkMinutes int // how long the last walk is
 
 	homeNews          string // what just happened on its own, not saved
 	stunt, stuntPlace string // the trick it shows right now, not saved
@@ -303,11 +309,11 @@ func (p *Pet) Stage() Stage {
 }
 
 func (p *Pet) hatching() float64 {
-	all := eggHours
-	if p.Family != "" {
-		all = nestHours
+	left, done := eggHours-p.Growth, p.UpdatedAt.Sub(p.BornAt).Hours()
+	if left <= 0 {
+		return 1
 	}
-	return min(max(1-(eggHours-p.Growth)/all, 0), 1)
+	return max(done, 0) / (max(done, 0) + left)
 }
 
 // advance lets the time pass since the last look at the pet.
@@ -321,6 +327,8 @@ func (p *Pet) advance(now time.Time) {
 	if p.OwnerID == 0 {
 		gap = min(gap, serverMaxGap)
 		foodPerHour = serverFoodPerHour
+	} else if p.Trait == "lazy" {
+		foodPerHour *= lazyFood
 	}
 	hours := gap.Hours()
 
@@ -409,10 +417,10 @@ func cleanName(s string) (string, bool) {
 
 // Database
 
-const petColumns = "owner_id, name, kind, color, item, food, joy, growth, announced, hungry_told_at, born_at, updated_at, place, walking, walk_until, potion, potion_until, pattern, shiny, family, birth_color"
+const petColumns = "owner_id, name, kind, color, item, food, joy, growth, announced, hungry_told_at, born_at, updated_at, place, walking, walk_until, potion, potion_until, pattern, shiny, family, birth_color, trait, walk_minutes"
 
 func (p *Pet) fields() []any {
-	return []any{&p.OwnerID, &p.Name, &p.Kind, &p.Color, &p.Item, &p.Food, &p.Joy, &p.Growth, &p.Announced, &p.HungryToldAt, &p.BornAt, &p.UpdatedAt, &p.Place, &p.Walking, &p.WalkUntil, &p.Potion, &p.PotionUntil, &p.Pattern, &p.Shiny, &p.Family, &p.BirthColor}
+	return []any{&p.OwnerID, &p.Name, &p.Kind, &p.Color, &p.Item, &p.Food, &p.Joy, &p.Growth, &p.Announced, &p.HungryToldAt, &p.BornAt, &p.UpdatedAt, &p.Place, &p.Walking, &p.WalkUntil, &p.Potion, &p.PotionUntil, &p.Pattern, &p.Shiny, &p.Family, &p.BirthColor, &p.Trait, &p.WalkMinutes}
 }
 
 type execer interface {
@@ -425,7 +433,7 @@ func (p *Pet) insert(db execer, guildID int64) (bool, error) {
 }
 
 func (p *Pet) insertInto(db execer, table string, guildID int64) (bool, error) {
-	res, err := db.Exec("INSERT INTO "+table+" (guild_id, "+petColumns+") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22) ON CONFLICT DO NOTHING",
+	res, err := db.Exec("INSERT INTO "+table+" (guild_id, "+petColumns+") VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24) ON CONFLICT DO NOTHING",
 		append([]any{guildID}, p.fields()...)...)
 	if err != nil {
 		return false, err
@@ -457,6 +465,9 @@ func withPet(guildID, ownerID int64, conf *Config, now time.Time, f func(tx *sql
 			p.Name, p.Kind, p.Color, p.Item = conf.Name, conf.Kind, conf.Color, conf.Item
 			p.Place = conf.Place
 		}
+		if ownerID != 0 && p.Trait == "" {
+			p.Trait = traits[rand.Intn(len(traits))].Key
+		}
 		p.advance(now)
 		if ownerID != 0 {
 			if err := p.surprises(tx, guildID, now, conf); err != nil {
@@ -470,7 +481,7 @@ func withPet(guildID, ownerID int64, conf *Config, now time.Time, f func(tx *sql
 		}
 		_, err = tx.Exec(`UPDATE pets SET name = $3, kind = $4, color = $5, item = $6, food = $7, joy = $8, growth = $9,
 			announced = $10, hungry_told_at = $11, born_at = $12, updated_at = $13,
-			place = $14, walking = $15, walk_until = $16, potion = $17, potion_until = $18, pattern = $19, shiny = $20, family = $21, birth_color = $22 WHERE guild_id = $1 AND owner_id = $2`,
+			place = $14, walking = $15, walk_until = $16, potion = $17, potion_until = $18, pattern = $19, shiny = $20, family = $21, birth_color = $22, trait = $23, walk_minutes = $24 WHERE guild_id = $1 AND owner_id = $2`,
 			append([]any{guildID}, p.fields()...)...)
 		return err
 	})
@@ -492,8 +503,19 @@ func (p *Pet) surprises(tx *sql.Tx, guildID int64, now time.Time, conf *Config) 
 	if _, err := once(tx, guildID, p.OwnerID, hadKey+p.Kind); err != nil {
 		return err
 	}
+	isNew := false
 	for _, key := range p.dexKeys() {
-		if _, err := once(tx, guildID, p.OwnerID, key); err != nil {
+		first, err := once(tx, guildID, p.OwnerID, key)
+		if err != nil {
+			return err
+		}
+		isNew = isNew || first
+	}
+	if isNew {
+		p.homeNews = "📚 New in your collection! `nest collection`"
+	}
+	if c := colorByKey(p.Color); c != nil && c.Special && c.Goal == "" && !strings.HasPrefix(c.Key, mixPrefix) { // a rare one is found that way too
+		if _, err := once(tx, guildID, p.OwnerID, colorKey+c.Key); err != nil {
 			return err
 		}
 	}
@@ -509,7 +531,7 @@ func (p *Pet) surprises(tx *sql.Tx, guildID int64, now time.Time, conf *Config) 
 	}
 	if c := rollEgg(rand.New(rand.NewSource(rand.Int63())), s); c != nil {
 		p.Color, p.BirthColor = c.Key, c.Key
-		p.homeNews = "✨ What a lucky egg! It has a very rare color: **" + c.Name + "**."
+		p.homeNews = join(p.homeNews, "✨ What a lucky egg! It has a very rare color: **"+c.Name+"**.")
 		return addThing(tx, guildID, p.OwnerID, colorKey+c.Key, 1)
 	}
 	return nil

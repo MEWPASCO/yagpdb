@@ -125,19 +125,23 @@ func familyOf(a, b *Pet) string {
 
 var babyNames = []string{"Pebble", "Biscuit", "Button", "Noodle", "Peanut", "Pickle", "Sprout", "Muffin", "Bean", "Waffle"}
 
+// freeName is one the member doesn't use yet.
+func freeName(r *rand.Rand, used map[string]bool) (name string) {
+	for _, i := range r.Perm(len(babyNames)) {
+		if name = babyNames[i]; !used[strings.ToLower(name)] {
+			break
+		}
+	}
+	return name
+}
+
 // egg lays one egg for a member. used are the names of the other pets.
 func egg(r *rand.Rand, a, b *Pet, ownerID int64, used map[string]bool, now time.Time) *Pet {
 	kind := []string{a.Kind, b.Kind}[r.Intn(2)]
 	if r.Intn(100) < otherKindPercent {
 		kind = kinds[r.Intn(len(kinds))].Key
 	}
-	name := ""
-	for _, i := range r.Perm(len(babyNames)) {
-		if name = babyNames[i]; !used[strings.ToLower(name)] {
-			break
-		}
-	}
-	p := newPet(ownerID, name, kind, babyColor(r, a.Color, b.Color), now)
+	p := newPet(ownerID, freeName(r, used), kind, babyColor(r, a.Color, b.Color), now)
 	p.Growth = eggHours - nestHours
 	p.BirthColor = p.Color
 	p.Family = familyOf(a, b)
@@ -158,14 +162,35 @@ func egg(r *rand.Rand, a, b *Pet, ownerID int64, used map[string]bool, now time.
 	return p
 }
 
-// surpriseEgg is an adopted one: any animal the member may have, any color, and rarely more.
-func surpriseEgg(r *rand.Rand, ownerID int64, name string, mine things, now time.Time) *Pet {
-	var may []Kind
+// openKinds are the animals a member may have.
+func openKinds(mine things) (may []Kind) {
 	for _, k := range kinds {
 		if k.Goal == "" || mine[kindKey+k.Key] > 0 {
 			may = append(may, k)
 		}
 	}
+	return may
+}
+
+// hide decides how long an egg takes: 8 to 24 hours, and nobody is told.
+func (p *Pet) hide(r *rand.Rand) { p.Growth = eggHours - 8 - r.Float64()*16 }
+
+// hint is what an egg gives away.
+func (p *Pet) hint() string {
+	switch h := p.hatching(); {
+	case h < .3:
+		return "It's very quiet in there."
+	case h < .6:
+		return "It wobbles a little now and then."
+	case h < .85:
+		return "Something is tapping against the shell!"
+	}
+	return "It wobbles like crazy. Any moment now!"
+}
+
+// surpriseEgg is an adopted one: any animal the member may have, any color, and rarely more.
+func surpriseEgg(r *rand.Rand, ownerID int64, name string, mine things, now time.Time) *Pet {
+	may := openKinds(mine)
 	var fur []string
 	for _, c := range furColors {
 		if !c.Special {
@@ -174,6 +199,7 @@ func surpriseEgg(r *rand.Rand, ownerID int64, name string, mine things, now time
 	}
 	p := newPet(ownerID, name, may[r.Intn(len(may))].Key, fur[r.Intn(len(fur))], now)
 	p.BirthColor = p.Color
+	p.hide(r)
 	if r.Intn(100) < newPatternPercent {
 		p.Pattern = patterns[r.Intn(len(patterns))].Key
 	}
@@ -191,6 +217,8 @@ func (p *Pet) nap(now time.Time) {
 
 func (p *Pet) napText(now time.Time) string {
 	switch {
+	case p.Stage() == Egg && p.Family == "":
+		return "Egg. " + p.hint()
 	case p.Stage() == Egg:
 		return fmt.Sprintf("Egg, ready <t:%d:R>", now.Add(time.Duration((eggHours-p.Growth)*float64(time.Hour))).Unix())
 	case p.Announced == Egg:
@@ -610,7 +638,8 @@ func dexCard(guildID, userID int64, name string) (*card, error) {
 	e := reply("📚\u2002Collection of "+name, strings.Join([]string{
 		fmt.Sprintf("**Found:** %d of %d\n**Animals:** %d of %d\n**Patterns:** %d of %d\n**Shiny:** %d of %d", mine.dexCount(), dexSize(),
 			mine.stat("kinds"), len(kinds), mine.patternCount(), len(patterns), mine.shinyCount(), len(kinds)),
-		"-# The dots under every animal: " + strings.Join(names, ", ") + ", and gold for shiny. Patterns and shiny pets are rare, the best chance is an egg from two parents that have them.",
+		"**How it works:** when a pet hatches for you, its animal, its pattern and shiny are yours forever. Animals you never had are only a shadow.",
+		"-# The dots from left to right: " + strings.Join(names, ", ") + ", shiny",
 	}, commands.RowGap))
 	e.Image = &discordgo.MessageEmbedImage{URL: "attachment://" + pictureName}
 	return &card{Embed: e, Picture: picture}, nil

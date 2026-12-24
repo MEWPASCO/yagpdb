@@ -34,7 +34,8 @@ var surprises = []surprise{
 
 const (
 	surpriseChance = 40            // one of so many active minutes
-	surprisePause  = 6 * time.Hour // at least
+	surprisePause  = 4 * time.Hour // at least
+	surpriseMore   = 8 * time.Hour // and up to so much more, nobody can wait for it
 	surpriseTime   = 3 * time.Hour // then it's gone
 )
 
@@ -42,8 +43,11 @@ func maybeSurprise(guildID int64, conf *Config) error {
 	if !conf.Surprises || conf.Channel == 0 || rand.Intn(surpriseChance) != 0 {
 		return nil
 	}
-	if ok, err := common.TryLockRedisKey("pets_surprise:"+discordgo.StrID(guildID), int(surprisePause/time.Second)); err != nil || !ok {
+	if ok, err := common.TryLockRedisKey("pets_surprise:"+discordgo.StrID(guildID), int((surprisePause+time.Duration(rand.Int63n(int64(surpriseMore))))/time.Second)); err != nil || !ok {
 		return err
+	}
+	if rand.Intn(100) < wildPercent {
+		return postWild(guildID, conf, time.Now())
 	}
 	n, id := rand.Intn(len(surprises)), rand.Int63()
 	s := surprises[n]
@@ -152,7 +156,7 @@ func resting(db queryer, guildID, userID int64) ([]*Pet, []int64, error) {
 	return out, ids, rows.Err()
 }
 
-// stillGrowing is a pet that has to grow up before the next one can be adopted, nil if there is
+// stillGrowing is a pet that has to grow up before the next wild egg, nil if there is
 // none. The ones from a nest don't count, nobody claimed them.
 func stillGrowing(all []*Pet) *Pet {
 	for _, p := range all {
@@ -163,25 +167,18 @@ func stillGrowing(all []*Pet) *Pet {
 	return nil
 }
 
-// adopt brings a new egg home. Only one at a time: the others have to be adults, and the one that
-// was at home moves to the stable.
-func adopt(p *Pet, guildID int64, today int) (moved bool, err error) {
-	err = common.SqlTX(func(tx *sql.Tx) error {
-		all, _, err := resting(tx, guildID, p.OwnerID)
+// adopt brings the first egg home. More pets come from wild eggs and from nests.
+func adopt(p *Pet, guildID int64, today int) error {
+	return common.SqlTX(func(tx *sql.Tx) error {
+		home, all, err := household(tx, guildID, p.OwnerID)
 		if err != nil {
 			return err
 		}
-		home := &Pet{}
-		err = tx.QueryRow("SELECT "+petColumns+" FROM pets WHERE guild_id = $1 AND owner_id = $2 FOR UPDATE", guildID, p.OwnerID).Scan(home.fields()...)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return err
+		if home != nil {
+			return refusal("You have **" + home.Name + "** already. More pets come from wild eggs in the pet channel, and from two parents: `nest`")
 		}
-		mine := all
-		if err == nil {
-			mine = append([]*Pet{home}, all...)
-		}
-		if small := stillGrowing(mine); small != nil {
-			return refusal(fmt.Sprintf("One at a time! **%s** needs you first. You can adopt another pet once it's an adult.", small.Name))
+		if len(all) > 0 {
+			return refusal("**" + all[0].Name + "** is waiting for you in the stable: `mypet stable " + all[0].Name + "`")
 		}
 		things, err := getThings(tx, guildID, p.OwnerID)
 		if err != nil {
@@ -193,19 +190,12 @@ func adopt(p *Pet, guildID int64, today int) (moved bool, err error) {
 		if err := set(tx, guildID, p.OwnerID, adoptKey, today); err != nil {
 			return err
 		}
-		if moved, err = rest(tx, guildID, p.OwnerID); err != nil {
-			return err
-		}
-		if moved && len(all) >= stableSize {
-			return refusal(fmt.Sprintf("Your stable is full, there is room for %d pets and the one at home. You could let one go with `mypet release`.", stableSize))
-		}
 		added, err := p.insert(tx, guildID)
 		if err == nil && !added {
 			err = refusal("That was a bit too fast. Try it again.")
 		}
 		return err
 	})
-	return moved, err
 }
 
 // swap brings a pet home by its name.
@@ -262,7 +252,7 @@ func stableCard(guildID, userID int64, now time.Time) (*card, error) {
 		return nil, err
 	}
 	if len(all) == 0 {
-		return nil, refusal("Your stable is empty. Eggs from two parents wait here, see `nest`. And once your pet is an adult you can adopt another one, then the first one moves in here.")
+		return nil, refusal("Your stable is empty. Eggs from two parents wait here, see `nest`. And so do wild eggs, if you have a pet at home.")
 	}
 	mine, err := getThings(common.PQ, guildID, userID)
 	if err != nil {

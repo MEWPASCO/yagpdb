@@ -71,6 +71,8 @@ var goals = []Goal{
 	{"local", "Local hero", "🏠", "Be active on 30 days", "days", 30, []string{"potion:disco", "coins:150"}, false},
 	{"loyal", "On fire", "🔥", "Be active 14 days in a row", "daystreak", 14, []string{"potion:rainbow", "coins:100"}, false},
 	{"heart", "Heart of the server", "❤️‍🔥", "Be active on 100 days", "days", 100, []string{"color:aurora"}, false},
+	{"wildling", "Egg finder", "🌿", "Take a wild egg home", "wild", 1, []string{"coins:50"}, false},
+	{"moments", "Never boring", "🎬", "See 10 special moments with your pet", "moment", 10, []string{"coins:150", "potion:clone"}, false},
 	{"family", "Little family", "🪺", "Get an egg together with a friend", "nest", 1, []string{"coins:50"}, false},
 	{"patterns", "Pattern collector", "🎨", "Hatch all 6 patterns", "patterns", 6, []string{"coins:200", "potion:rainbow"}, false},
 	{"shiny", "Lucky one", "✨", "Hatch a shiny pet", "shinies", 1, []string{"coins:150"}, false},

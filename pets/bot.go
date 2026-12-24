@@ -192,7 +192,7 @@ func (c *card) contentType() string {
 
 // Buttons
 
-var moreButtons = map[string]bool{"walk": true, "shop": true, "buy": true, "fish": true, "dig": true, "train": true, "quests": true, "goals": true, "title": true, "race": true, "catch": true, "egg": true, "birth": true}
+var moreButtons = map[string]bool{"walk": true, "shop": true, "buy": true, "fish": true, "dig": true, "train": true, "quests": true, "goals": true, "title": true, "race": true, "catch": true, "egg": true, "birth": true, "wild": true, "guide": true, "read": true, "page": true, "pages": true}
 
 // parseButton knows the keys of the actions, moreButtons and the nine spots dig0 to dig8.
 func parseButton(id string) (key string, ownerID int64, ok bool) {
@@ -262,6 +262,14 @@ func handleButton(evt *eventsystem.EventData) {
 		c, err = catch(ic.GuildID, ownerID, userID, now)
 	case "egg":
 		c, err = layEggs(ic.GuildID, ownerID, userID, now)
+	case "wild":
+		c, err = takeWild(ic.GuildID, ownerID, userID, now)
+	case "guide", "read", "page", "pages": // the first two are in the channel, for everybody
+		c, err = openGuide(ic.GuildID, ownerID, ic.MessageComponentData().Values)
+		if err == nil && (key == "guide" || key == "read") {
+			whisper(c)
+			return
+		}
 	case "birth":
 		c, err = birthColor(ic.GuildID, ownerID, userID, now)
 	case "title":
