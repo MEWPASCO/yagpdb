@@ -182,7 +182,7 @@ const pageLength = 3500 // Discord takes 4096
 var cmdYear = &commands.YAGCommand{
 	CmdCategory:    commands.CategoryFun,
 	Name:           "Year",
-	Aliases:        []string{"calendar", "all"},
+	Aliases:        []string{"list", "calendar", "all"},
 	Description:    "Shows all birthdays of the year, month by month",
 	DefaultEnabled: true,
 	RunFunc: func(data *dcmd.Data) (any, error) {

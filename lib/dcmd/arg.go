@@ -714,7 +714,7 @@ func (u *UserArg) ParseFromMessage(def *ArgDef, part string, data *Data) (any, e
 
 	id, err := strconv.ParseInt(part, 10, 64)
 	if err != nil {
-		return nil, err
+		return nil, &UserNotFound{part}
 	}
 
 	member := data.System.State.GetMember(data.GuildData.GS.ID, id)
@@ -726,6 +726,9 @@ func (u *UserArg) ParseFromMessage(def *ArgDef, part string, data *Data) (any, e
 	if err == nil {
 		member = dstate.MemberStateFromMember(m)
 		return &member.User, nil
+	}
+	if r, ok := err.(*discordgo.RESTError); ok && r.Message != nil && (r.Message.Code == discordgo.ErrCodeUnknownMember || r.Message.Code == discordgo.ErrCodeUnknownUser) {
+		return nil, &UserNotFound{part}
 	}
 	return nil, err
 }

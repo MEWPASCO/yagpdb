@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/botlabs-gg/yagpdb/v2/commands"
+	"github.com/botlabs-gg/yagpdb/v2/lib/dcmd"
 	"github.com/botlabs-gg/yagpdb/v2/lib/discordgo"
 )
 
@@ -123,4 +124,16 @@ func TestYear(t *testing.T) {
 		}
 	}
 	t.Log(len(pages), "pages")
+}
+
+func TestWordsAfterBirthday(t *testing.T) {
+	c := &dcmd.Container{}
+	for _, cmd := range []*commands.YAGCommand{cmdShow, cmdSet, cmdRemove, cmdYear, cmdSetFor, cmdRemoveFor} {
+		c.AddCommand(cmd, dcmd.NewTrigger(cmd.Name, cmd.Aliases...))
+	}
+	for text, want := range map[string]*commands.YAGCommand{"list": cmdYear, "year": cmdYear, "": cmdShow, "luna": cmdShow, "set 24 March": cmdSet} {
+		if found, _ := c.FindCommand(text); found == nil || found.Command != want {
+			t.Errorf("birthday %s runs the wrong command", text)
+		}
+	}
 }
