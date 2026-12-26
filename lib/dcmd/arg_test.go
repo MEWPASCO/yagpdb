@@ -68,3 +68,11 @@ func TestUserIDArg(t *testing.T) {
 		})
 	}
 }
+
+// text that isn't a member is the user's mistake, not an error of the bot
+func TestUserArgNoMember(t *testing.T) {
+	for _, part := range []string{"list", "24 March", "luna"} {
+		_, err := User.ParseFromMessage(nil, part, &Data{})
+		assert.True(t, IsUserError(err), "%q: %v", part, err)
+	}
+}
