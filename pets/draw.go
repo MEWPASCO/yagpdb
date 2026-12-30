@@ -127,7 +127,14 @@ func paint(l look, guests ...look) *canvas {
 		}
 		c.stamp(sceneWidth/2-2, ground-19, heart, colors{'#': rgb(0xF0587C), '+': rgb(0xFFB0C2)})
 	} else {
-		c.bubble(x+9, ground-22, l)
+		at, high := x+11, ground-22
+		switch l.Effect {
+		case "giant":
+			at += 12
+		case "jump", "fly":
+			high -= 8
+		}
+		c.bubble(at, high, l)
 	}
 	c.effect(x, ground, l)
 	return c
@@ -192,7 +199,15 @@ func (c Color) shades(f float64) colors {
 	if c.Key == "rainbow" {
 		m = rainbow(f)
 	}
-	return colors{'#': mix(m, outline, .88), 'o': mix(m, rgb(0x2A1230), .35), '+': m, '-': c.light, 'y': rgb(0xF2A233), 't': rgb(0x7FCBFF), 'm': rgb(0xC58BF0)}
+	eye := outline
+	if light(m) < 105 { // nobody would see dark eyes there
+		eye = rgb(0xFFE79A)
+	}
+	return colors{'e': eye, 'w': mix(eye, rgb(0xFFFFFF), .38), 'q': mix(m, rgb(0xFF7F9E), .55), '#': mix(m, outline, .88), 'o': mix(m, rgb(0x2A1230), .35), '+': m, '-': c.light, 'y': rgb(0xF2A233), 't': rgb(0x7FCBFF), 'm': rgb(0xC58BF0)}
+}
+
+func light(v color.NRGBA) float64 {
+	return .3*float64(v.R) + .59*float64(v.G) + .11*float64(v.B)
 }
 
 func rainbow(f float64) color.NRGBA {
@@ -226,10 +241,6 @@ func (c *canvas) pet(x, y int, l look) {
 			if i > art.mid {
 				in = -1
 			}
-			if l.Mood == Fine {
-				row[i] = '#'
-				continue
-			}
 			row[i] = row[i-in]
 			if row[i] == '#' {
 				row[i] = '+'
@@ -244,15 +255,31 @@ func (c *canvas) pet(x, y int, l look) {
 		if i > art.mid {
 			in = -1
 		}
+		// a blush under the eyes
+		for _, at := range []int{i - in, i} {
+			if r+2 < len(grid) && at >= 0 && strings.IndexByte("+-", grid[r+2][at]) >= 0 {
+				grid[r+2][at] = 'q'
+			}
+		}
 		switch l.Mood {
+		case Fine: // two pixels wide where there is room, with a sparkle
+			side := i + in
+			if (art.mid-i)*in < 3 {
+				side = i - in
+			}
+			grid[r][i], grid[r+1][i] = 'e', 'e'
+			if side >= 0 && grid[r][side] != '#' && grid[r+1][side] != '#' {
+				grid[r][side], grid[r+1][side] = 'e', 'e'
+				grid[r][min(i, side)] = 'w'
+			}
 		case Happy:
 			at := i
 			if (art.mid-i)*in >= 3 {
 				at += in
 			}
-			grid[r][at], grid[r+1][at-1], grid[r+1][at+1] = '#', '#', '#'
+			grid[r][at], grid[r+1][at-1], grid[r+1][at+1] = 'e', 'e', 'e'
 		case Sad, Hungry:
-			grid[r][i+in], grid[r+1][i] = '#', '#'
+			grid[r][i+in], grid[r+1][i] = 'e', 'e'
 			if l.Mood == Sad {
 				grid[r+2][i] = 't'
 			}

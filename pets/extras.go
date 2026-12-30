@@ -168,36 +168,6 @@ func stillGrowing(all []*Pet) *Pet {
 }
 
 // adopt brings the first egg home. More pets come from wild eggs and from nests.
-func adopt(p *Pet, guildID int64, today int) error {
-	return common.SqlTX(func(tx *sql.Tx) error {
-		home, all, err := household(tx, guildID, p.OwnerID)
-		if err != nil {
-			return err
-		}
-		if home != nil {
-			return refusal("You have **" + home.Name + "** already. More pets come from wild eggs in the pet channel, and from two parents: `nest`")
-		}
-		if len(all) > 0 {
-			return refusal("**" + all[0].Name + "** is waiting for you in the stable: `mypet stable " + all[0].Name + "`")
-		}
-		things, err := getThings(tx, guildID, p.OwnerID)
-		if err != nil {
-			return err
-		}
-		if left := things[adoptKey] + adoptRest - today; things[adoptKey] > 0 && left > 0 { // or somebody lets pets go until they like one
-			return refusal("You adopted a pet not long ago. The next egg is there in " + duration(float64(left)*24) + ".")
-		}
-		if err := set(tx, guildID, p.OwnerID, adoptKey, today); err != nil {
-			return err
-		}
-		added, err := p.insert(tx, guildID)
-		if err == nil && !added {
-			err = refusal("That was a bit too fast. Try it again.")
-		}
-		return err
-	})
-}
-
 // swap brings a pet home by its name.
 func swap(guildID, userID int64, name string, now time.Time) (*card, error) {
 	conf, err := personalConfig(guildID)

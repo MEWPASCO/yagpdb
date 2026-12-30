@@ -26,6 +26,7 @@ var _ bot.BotInitHandler = (*Plugin)(nil)
 func (p *Plugin) BotInit() {
 	eventsystem.AddHandlerAsyncLastLegacy(p, handleMessage, eventsystem.EventMessageCreate)
 	eventsystem.AddHandlerAsyncLastLegacy(p, handleButton, eventsystem.EventInteractionCreate)
+	eventsystem.AddHandlerAsyncLastLegacy(p, handleLive, eventsystem.EventMessageCreate, eventsystem.EventMessageUpdate)
 }
 
 func (p *Plugin) LateBotInit() { go runLoop() }
@@ -88,7 +89,7 @@ func handleMessage(evt *eventsystem.EventData) {
 	}
 }
 
-// Once a minute the server pet gets older, hungrier, and tells about it
+// Once a minute the server pet gets older, hungrier, and tells about it. The ones of members are in live.go
 
 func runLoop() {
 	for {
@@ -104,7 +105,7 @@ func runOnce() {
 		}
 	}()
 
-	rows, err := common.PQ.Query("SELECT guild_id FROM pets_configs WHERE enabled")
+	rows, err := common.PQ.Query("SELECT guild_id FROM pets_configs WHERE enabled OR personal")
 	if err != nil {
 		logger.WithError(err).Error("pets: failed loading servers")
 		return
@@ -124,6 +125,9 @@ func runOnce() {
 		}
 		if err := lookAfter(id, time.Now()); err != nil {
 			logger.WithError(err).WithField("guild", id).Error("pets: failed looking after the server pet")
+		}
+		if err := lookAfterMembers(id, time.Now()); err != nil {
+			logger.WithError(err).WithField("guild", id).Error("pets: failed looking after the pets")
 		}
 	}
 }
@@ -192,7 +196,7 @@ func (c *card) contentType() string {
 
 // Buttons
 
-var moreButtons = map[string]bool{"walk": true, "shop": true, "buy": true, "fish": true, "dig": true, "train": true, "quests": true, "goals": true, "title": true, "race": true, "catch": true, "egg": true, "birth": true, "wild": true, "guide": true, "read": true, "page": true, "pages": true}
+var moreButtons = map[string]bool{"walk": true, "shop": true, "buy": true, "fish": true, "dig": true, "train": true, "quests": true, "goals": true, "title": true, "race": true, "catch": true, "egg": true, "birth": true, "wild": true, "guide": true, "read": true, "page": true, "pages": true, "adopt": true}
 
 // parseButton knows the keys of the actions, moreButtons and the nine spots dig0 to dig8.
 func parseButton(id string) (key string, ownerID int64, ok bool) {
@@ -215,11 +219,18 @@ func digSpot(key string) int {
 
 func handleButton(evt *eventsystem.EventData) {
 	ic := evt.InteractionCreate()
-	if ic.GuildID == 0 || ic.Member == nil || ic.Member.User == nil || ic.Type != discordgo.InteractionMessageComponent {
+	if ic.GuildID == 0 || ic.Member == nil || ic.Member.User == nil {
 		return
 	}
-	key, ownerID, ok := parseButton(ic.MessageComponentData().CustomID)
-	if !ok {
+	id, asked := "", false
+	switch ic.Type {
+	case discordgo.InteractionMessageComponent:
+		id = ic.MessageComponentData().CustomID
+	case discordgo.InteractionModalSubmit:
+		id, asked = ic.ModalSubmitData().CustomID, true
+	}
+	key, ownerID, ok := parseButton(id)
+	if !ok || asked && key != "adopt" {
 		return
 	}
 
@@ -248,6 +259,16 @@ func handleButton(evt *eventsystem.EventData) {
 	}
 	switch key {
 	case "spot":
+	case "adopt": // first the window with the name, then the egg
+		if asked {
+			name, _ := ic.ModalSubmitData().TextInputValue(nameInput)
+			c, err = adoptNamed(ic.GuildID, userID, name, now)
+		} else if err = mayAdopt(ic.GuildID, userID, now); err == nil {
+			if err := common.BotSession.CreateInteractionResponse(ic.ID, ic.Token, nameWindow()); err != nil {
+				log.WithError(err).Warn("pets: couldn't ask for a name")
+			}
+			return
+		}
 	case "fish", "train":
 		if ownerID != userID {
 			err = refusal("Only " + mention(ownerID) + " can do that with this pet.")
@@ -316,6 +337,11 @@ func handleButton(evt *eventsystem.EventData) {
 	}
 	if text, ok := asRefusal(err); ok {
 		tell(text)
+		if !asked {
+			if err := freshen(ic.GuildID, ownerID, ic.Message, now); err != nil {
+				log.WithError(err).Warn("pets: couldn't refresh a clicked message")
+			}
+		}
 		return
 	}
 	if err != nil {
@@ -324,7 +350,11 @@ func handleButton(evt *eventsystem.EventData) {
 		return
 	}
 
-	err = common.BotSession.CreateInteractionResponse(ic.ID, ic.Token, &discordgo.InteractionResponse{Type: discordgo.InteractionResponseDeferredMessageUpdate})
+	answer := discordgo.InteractionResponseDeferredMessageUpdate
+	if asked { // a message of its own, the button for eggs stays for the others
+		answer = discordgo.InteractionResponseDeferredChannelMessageWithSource
+	}
+	err = common.BotSession.CreateInteractionResponse(ic.ID, ic.Token, &discordgo.InteractionResponse{Type: answer})
 	if err == nil {
 		err = c.replace(ic.ApplicationID, ic.Token)
 	}
@@ -359,22 +389,30 @@ func clicked(guildID, ownerID, userID int64, a *action, now time.Time) (*card, e
 func showOwn(guildID int64, p *Pet, conf *Config, now time.Time, news string) (*card, error) {
 	if p.OwnerID != 0 {
 		news = strings.TrimSpace(takeNews(guildID, p.OwnerID) + "\n\n" + news)
-		if grew := p.noticeGrowth(); grew != "" {
-			if err := setMax(common.PQ, guildID, p.OwnerID, statKey+"stage", int(p.Announced)); err != nil {
-				return nil, err
-			}
-			more, err := checkGoals(guildID, p.OwnerID)
-			if err != nil {
-				return nil, err
-			}
-			grew = join(grew, more)
-			if _, err := common.PQ.Exec("UPDATE pets SET announced = $3 WHERE guild_id = $1 AND owner_id = $2", guildID, p.OwnerID, int(p.Announced)); err != nil {
-				return nil, err
-			}
-			news = strings.TrimSpace(news + "\n\n" + grew)
+		grew, err := growthNews(guildID, p)
+		if err != nil {
+			return nil, err
 		}
+		news = strings.TrimSpace(news + "\n\n" + grew)
 	}
 	return show(guildID, p, conf, now, news)
+}
+
+// growthNews tells once about a new stage of the pet of a member, "" if there is none.
+func growthNews(guildID int64, p *Pet) (string, error) {
+	grew := p.noticeGrowth()
+	if grew == "" {
+		return "", nil
+	}
+	if err := setMax(common.PQ, guildID, p.OwnerID, statKey+"stage", int(p.Announced)); err != nil {
+		return "", err
+	}
+	more, err := checkGoals(guildID, p.OwnerID)
+	if err != nil {
+		return "", err
+	}
+	_, err = common.PQ.Exec("UPDATE pets SET announced = $3 WHERE guild_id = $1 AND owner_id = $2", guildID, p.OwnerID, int(p.Announced))
+	return join(grew, more), err
 }
 
 func noPet(ownerID, userID int64) refusal {

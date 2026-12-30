@@ -524,13 +524,17 @@ func saveNews(guildID, ownerID int64, text string) {
 }
 
 func takeNews(guildID, ownerID int64) string {
-	var all []string
-	key := newsKey(guildID, ownerID)
-	if err := common.RedisPool.Do(radix.Cmd(&all, "LRANGE", key, "0", "-1")); err != nil {
-		logger.WithError(err).WithField("guild", guildID).Error("pets: couldn't load the news")
+	text := readNews(guildID, ownerID)
+	if text != "" {
+		unlock(newsKey(guildID, ownerID))
 	}
-	if len(all) > 0 {
-		unlock(key)
+	return text
+}
+
+func readNews(guildID, ownerID int64) string {
+	var all []string
+	if err := common.RedisPool.Do(radix.Cmd(&all, "LRANGE", newsKey(guildID, ownerID), "0", "-1")); err != nil {
+		logger.WithError(err).WithField("guild", guildID).Error("pets: couldn't load the news")
 	}
 	return strings.Join(all[max(len(all)-5, 0):], "\n\n")
 }

@@ -3,6 +3,7 @@ package pets
 import (
 	"image/color"
 	"math"
+	"slices"
 )
 
 // Places that have to be earned, and the strange things potions and tricks do.
@@ -163,68 +164,88 @@ func (c *canvas) effect(x, y int, l look) {
 		c.pet(x, y, l)
 		return
 	}
+	if l.Effect == "side" { // rolling around on the floor
+		l.Mood = Asleep
+	}
 	const w, h, mid = 48, 36, 22
 	t := newCanvas(w, h, 1)
 	t.pet(mid, h-2, l)
+	full := func(i, j int) bool { return t.img.NRGBAAt(i, j).A > 0 }
 	top := 0
-	for ; top < h-2; top++ {
-		if used := func() bool {
-			for i := range w {
-				if t.img.NRGBAAt(i, top).A > 0 {
-					return true
-				}
-			}
-			return false
-		}(); used {
-			break
-		}
+	for ; top < h-2 && !slices.ContainsFunc(t.img.Pix[top*t.img.Stride:][:t.img.Stride], func(b uint8) bool { return b > 0 }); top++ {
 	}
-	if l.Effect != "invisible" && l.Effect != "fly" {
+
+	switch l.Effect {
+	case "invisible":
+	case "fly", "jump":
+		c.shadow(x-4, y, 8)
+	case "giant":
+		c.shadow(x-13, y, 26)
+	default:
 		c.shadow(x-7, y, 14)
 	}
-	if l.Effect == "fly" {
-		c.shadow(x-3, y, 6)
+	at := func(i, j int) (int, int) { // where a pixel goes
+		dx, dy := i-mid, j-(h-2) // from the feet
+		switch l.Effect {
+		case "giant":
+			return x + dx*2, y + dy*2
+		case "upside":
+			return x + dx, y - (j - top) - 1
+		case "mirror":
+			return x - dx, y + dy
+		case "fly":
+			return x + dx, y + dy - 10
+		case "jump":
+			return x + dx, y + dy - 8
+		case "ghost":
+			return x + dx, y + dy - 4
+		}
+		return x + dx, y + dy
 	}
-	for j := top; j < h-2; j++ {
+	size := 1
+	if l.Effect == "giant" {
+		size = 2
+	}
+	for j := max(top-1, 0); j < h-2; j++ {
 		for i := range w {
-			v := t.img.NRGBAAt(i, j)
-			if v.A == 0 {
+			px, py := at(i, j)
+			if !full(i, j) {
+				// the light line around it, as everywhere
+				if l.Effect != "ghost" && l.Effect != "invisible" && (full(i-1, j) || full(i+1, j) || full(i, j-1) || full(i, j+1)) {
+					c.shade(px, py, size, size, rgb(0xFFF8E8), .8)
+				}
 				continue
 			}
-			dx, dy := i-mid, j-(h-2) // from the feet
+			v := t.img.NRGBAAt(i, j)
 			switch l.Effect {
-			case "giant":
-				c.rect(x+dx*2, y+dy*2, 2, 2, v)
-			case "upside":
-				c.set(x+dx, y-(j-top)-1, v)
-			case "side": // rolled over
-				c.set(x+(h-2-top)/2+dy, y-1-(dx+8), v)
-			case "mirror":
-				c.set(x-dx, y+dy, v)
-			case "fly":
-				c.set(x+dx, y+dy-10, v)
-			case "jump":
-				c.set(x+dx, y-(j-top)-9, v)
 			case "ghost":
-				c.shade(x+dx, y+dy-4, 1, 1, mix(v, rgb(0xDDF0FF), .5), .55)
+				c.shade(px, py, 1, 1, mix(v, rgb(0xDDF0FF), .5), .55)
 			case "invisible":
-				if lone := l.eyesOnly(dx, j, t, i); lone {
-					c.set(x+dx, y+dy, rgb(0x17131F))
+				if l.eyesOnly(j, t, i) {
+					c.set(px, py, rgb(0x17131F))
 				}
 			case "rainbow":
-				if l := .3*float64(v.R) + .59*float64(v.G) + .11*float64(v.B); l > 60 {
+				if light(v) > 60 {
 					v = mix(rainbow(float64((j-top+i)%18)/18), v, .3)
 				}
-				c.set(x+dx, y+dy, v)
+				c.set(px, py, v)
 			default:
-				c.set(x+dx, y+dy, v)
+				c.rect(px, py, size, size, v)
 			}
 		}
+	}
+	white := colors{'w': rgb(0xFFFFFF)}
+	switch l.Effect {
+	case "jump":
+		c.stamp(x-6, y-6, "w...w...w\nw...w...w\n....w....", white)
+	case "side":
+		c.stamp(x-13, y-14, "..www\n.w...\nw....\nw....", white)
+		c.stamp(x+13, y-14, "www..\n...w.\n....w\n....w", white)
 	}
 }
 
 // eyesOnly finds the dark pixels inside of the face: everything else is invisible.
-func (l look) eyesOnly(dx, j int, t *canvas, i int) bool {
+func (l look) eyesOnly(j int, t *canvas, i int) bool {
 	art := artFor(l.Kind, l.Stage, l.Mood)
 	row := j - (t.h - 2 - len(art.rows))
 	return row >= 0 && row < len(art.rows) && i-22+art.mid >= 0 && i-22+art.mid < len(art.rows[row]) && art.rows[row][i-22+art.mid] == 'e'

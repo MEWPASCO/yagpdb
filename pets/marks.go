@@ -1,12 +1,15 @@
 package pets
 
-import "image/color"
+import (
+	"image/color"
+	"strings"
+)
 
 // Patterns in the fur, shiny pets and the picture of the collection.
 
 // marked changes one pixel of a pet. dx is from the middle, y from the top of the art.
 func (l look) marked(v color.NRGBA, b byte, dx, y int, art sprite, height int) color.NRGBA {
-	if b == '#' {
+	if strings.IndexByte("#ewtq", b) >= 0 {
 		return v
 	}
 	if l.Shiny && b == '+' {
@@ -16,9 +19,9 @@ func (l look) marked(v color.NRGBA, b byte, dx, y int, art sprite, height int) c
 		return v
 	}
 	far := max(dx, -dx)
-	light := .3*float64(v.R)+.59*float64(v.G)+.11*float64(v.B) < 125
+	dark := light(v) < 125
 	other := mix(v, rgb(0x1E1024), .42)
-	if light {
+	if dark {
 		other = mix(v, rgb(0xFFFFFF), .5)
 	}
 	on := false
@@ -29,7 +32,7 @@ func (l look) marked(v color.NRGBA, b byte, dx, y int, art sprite, height int) c
 		on = b == '+' && y%2 == 0 && far >= 2
 	case "socks":
 		other = rgb(0xFFFFFF)
-		if !light && v.R > 225 && v.G > 225 {
+		if !dark && v.R > 225 && v.G > 225 {
 			other = rgb(0x5A5068)
 		}
 		on = y >= height-4 && b != 'y'

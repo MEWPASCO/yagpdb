@@ -241,6 +241,9 @@ func show(guildID int64, p *Pet, conf *Config, now time.Time, news string) (*car
 		title = k.Emoji + "\u2002" + p.Name
 	}
 	var rows []string
+	if p.OwnerID != 0 {
+		rows = append(rows, "**Belongs to:** "+mention(p.OwnerID))
+	}
 	if t := mine.title(); t != "" && stage != Egg {
 		rows = append(rows, "-# "+t)
 	}
@@ -259,7 +262,7 @@ func show(guildID int64, p *Pet, conf *Config, now time.Time, news string) (*car
 		if p.OwnerID == 0 {
 			rows = append(rows, "Chat a lot and keep it warm, then it's faster.")
 		} else {
-			rows = append(rows, "Keep it warm, then it's faster.")
+			rows = append(rows, "Keep it warm and chat a bit, then it's faster.\n-# You get a ping when it hatches.")
 		}
 	} else {
 		if news == "" {
@@ -308,16 +311,11 @@ func show(guildID int64, p *Pet, conf *Config, now time.Time, news string) (*car
 	if err != nil {
 		return nil, err
 	}
-	people := ""
 	if p.OwnerID != 0 {
 		rows = append(rows, "**Coins:** "+coins(mine[coinsKey]))
-		people = "**Owner:** " + mention(p.OwnerID)
 	}
 	if friend != 0 {
-		people = strings.TrimPrefix(people+"\n**Best friend:** "+mention(friend), "\n")
-	}
-	if people != "" {
-		rows = append(rows, people)
+		rows = append(rows, "**Best friend:** "+mention(friend))
 	}
 
 	c := &card{Embed: &discordgo.MessageEmbed{Title: title, Description: strings.Join(rows, commands.RowGap)}, Buttons: buttons(p)}

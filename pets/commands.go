@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"math/rand"
 	"strings"
 	"time"
 
@@ -145,9 +144,13 @@ func ownPet(data *dcmd.Data) (*Pet, things, error) {
 	return p, mine, err
 }
 
-func howToAdopt(mine things) string {
-	return "**Adopt one:** `mypet adopt Luna`\nYou choose the name. The animal, the color and maybe something special are a surprise!" + commands.RowGap + kindList(mine) + commands.RowGap +
-		"-# It starts as an egg. Feed it, play with it, and it grows up. Wild eggs show up in the pet channel later."
+// adoptCard has the button that asks for the name.
+func adoptCard(mine things) *card {
+	return &card{
+		Embed: reply("🥚\u2002Your own pet", "Press the button and give it a name. The animal, the color and maybe something special are a surprise!"+commands.RowGap+kindList(mine)+commands.RowGap+
+			"-# It starts as an egg and grows up while you chat here. You get a ping when it hatches."),
+		Buttons: []discordgo.TopLevelComponent{discordgo.ActionsRow{Components: []discordgo.InteractiveComponent{adoptButton()}}},
+	}
 }
 
 const noServerPet = refusal("There is no server pet here, but you can have your own: `mypet`")
@@ -182,8 +185,11 @@ func view(data *dcmd.Data, ownerID int64) (any, error) {
 	p, err := withPet(guildID, ownerID, conf, now, nil)
 	if errors.Is(err, errNoPet) {
 		if ownerID == data.Author.ID {
+			if err := mayAdopt(guildID, ownerID, now); err != nil {
+				return finish(nil, err)
+			}
 			mine, err := getThings(common.PQ, guildID, ownerID)
-			return reply("You don't have a pet yet", howToAdopt(mine)), err
+			return adoptCard(mine).message(), err
 		}
 		return finish(nil, noPet(ownerID, data.Author.ID))
 	}
@@ -247,40 +253,18 @@ func careCommand(a *action, server bool) *commands.YAGCommand {
 
 var cmdAdopt = &commands.YAGCommand{
 	Name:        "Adopt",
-	Description: "Get an egg, you choose the name and the rest is a surprise",
+	Description: "Get an egg. It asks you for a name, the rest is a surprise",
 	Arguments:   []*dcmd.ArgDef{{Name: "Name", Type: dcmd.String}},
 	RunFunc: func(data *dcmd.Data) (any, error) {
-		guildID, now := data.GuildData.GS.ID, time.Now()
-		conf, err := GetConfig(guildID)
-		if err != nil {
-			return nil, err
+		guildID, now, text := data.GuildData.GS.ID, time.Now(), data.Args[0].Str()
+		if strings.TrimSpace(text) != "" {
+			return finish(adoptNamed(guildID, data.Author.ID, text, now))
 		}
-		if !conf.Personal {
-			return off(), nil
-		}
-		mine, err := getThings(common.PQ, guildID, data.Author.ID)
-		if err != nil {
-			return nil, err
-		}
-		text := strings.TrimSpace(data.Args[0].Str())
-		if text == "" {
-			return reply("What should it be called?", howToAdopt(mine)), nil
-		}
-		// "fox Luna", as it was before
-		if first, rest, ok := strings.Cut(text, " "); ok && kindByKey(first) != nil {
-			text = rest
-		}
-		name, ok := cleanName(text)
-		if !ok {
-			return badName(), nil
-		}
-
-		p := surpriseEgg(rand.New(rand.NewSource(rand.Int63())), data.Author.ID, name, mine, now)
-		if err := adopt(p, guildID, dayNumber(now.In(conf.location()))); err != nil {
+		if err := mayAdopt(guildID, data.Author.ID, now); err != nil {
 			return finish(nil, err)
 		}
-		news := "🎉 " + mention(p.OwnerID) + " adopted **" + name + "**! What will hatch? Nobody knows."
-		return finish(show(guildID, p, conf, now, join(news, retro(guildID, p.OwnerID, name, now))))
+		mine, err := getThings(common.PQ, guildID, data.Author.ID)
+		return adoptCard(mine).message(), err
 	},
 }
 
@@ -321,7 +305,7 @@ func change(data *dcmd.Data, ownerID int64, f func(p *Pet, mine things) (string,
 
 // retro is a secret.
 func retro(guildID, userID int64, name string, now time.Time) string {
-	if !strings.EqualFold(name, "retro") {
+	if !strings.EqualFold(name, secretName) {
 		return ""
 	}
 	return did(guildID, userID, now, "retro")
@@ -347,6 +331,9 @@ var cmdRename = &commands.YAGCommand{
 			return badName(), nil
 		}
 		guildID, now := data.GuildData.GS.ID, time.Now()
+		if err := nameIsFree(guildID, data.Author.ID, name); err != nil {
+			return finish(nil, err)
+		}
 		return change(data, data.Author.ID, func(p *Pet, mine things) (string, error) {
 			return rename(name)(p, mine)
 		}, func() string { return retro(guildID, data.Author.ID, name, now) })
@@ -363,6 +350,9 @@ var cmdRenameFor = &commands.YAGCommand{
 		name, ok := cleanName(data.Args[1].Str())
 		if !ok {
 			return badName(), nil
+		}
+		if err := nameIsFree(data.GuildData.GS.ID, target(data), name); err != nil {
+			return finish(nil, err)
 		}
 		return change(data, target(data), rename(name))
 	},
@@ -586,7 +576,7 @@ var cmdList = &commands.YAGCommand{
 			return nil, err
 		}
 		if len(pets) == 0 {
-			return reply("No pets yet", "Be the first one!"+commands.RowGap+howToAdopt(nil)), nil
+			return reply("No pets yet", "Be the first one with `mypet adopt`!"), nil
 		}
 		rows := make([]string, len(pets))
 		for i, p := range pets {
