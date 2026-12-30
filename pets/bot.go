@@ -482,5 +482,6 @@ func (c *card) form() (contentType string, body []byte, err error) {
 	}
 	part(`form-data; name="payload_json"`, "application/json", payload)
 	part(`form-data; name="files[0]"; filename="`+c.fileName()+`"`, c.contentType(), c.Picture)
-	return w.FormDataContentType(), buf.Bytes(), errors.Join(err, w.Close())
+	err = errors.Join(err, w.Close()) // writes the end, so it has to come before Bytes
+	return w.FormDataContentType(), buf.Bytes(), err
 }
