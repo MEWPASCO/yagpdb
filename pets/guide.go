@@ -43,7 +43,7 @@ Press the button, then it asks you for a name. No idea? Leave it empty and you g
 
 **Make it faster:** press **Keep warm**, once an hour. Your friends can do that too. Chatting on the server warms it as well.
 
-**You get a ping** when it hatches and when it grows up, and the picture changes on its own.`},
+**You get a ping** when it hatches and when it grows up, between 9 and 22 o'clock. The message with your pet changes on its own.`},
 	{"🎲", "What can hatch", "Animals, colors, patterns and shiny pets", `**Animals:** dog, cat, wolf, fox, bunny, dragon and penguin
 **To unlock:** duck, owl, axolotl, robot and unicorn
 
@@ -70,6 +70,8 @@ You get a few coins every time.
 
 A full bowl lasts about 5 days. **Your pet never dies.** If nobody comes, it gets hungry and sad and stops growing until you're back.
 
+**What the picture shows:** 💜 a heart is happy, 🍖 a food bubble is hungry, 💔 a broken heart is lonely, and zzz is asleep. The line **Feeling** says it in words too.
+
 **At night** pets sleep, from 23 to 7. Feeding still works.`},
 	{"🌱", "Growing up", "The ages of a pet", `**Baby:** right after hatching
 **Kid:** after 3 good days, it can move into the room
@@ -79,10 +81,12 @@ A full bowl lasts about 5 days. **Your pet never dies.** If nobody comes, it get
 
 A good day is one on which it's not very hungry or sad.
 
-**Chatting helps:** 5 active minutes on a day make your pet 3 hours older. Only one message a minute counts, so spamming brings nothing.`},
+**Chatting helps:** 5 active minutes on a day make your pet 3 hours older. Only one message a minute counts, so spamming brings nothing.
+
+**You get a ping** every time it reaches a new age.`},
 	{"🌿", "Wild eggs", "Eggs that show up in the channel", `Sometimes a wild egg lies in the pet channel. Nobody knows when!
 
-**The first one who clicks takes it home,** if there is room: all your adopted and found pets have to be adults, and your stable needs a free place.
+**The first one who clicks takes it home,** and after 3 hours it's gone. You need room for it: all your adopted and found pets have to be adults, and your stable needs a free place.
 
 **Why they are great:** patterns, rare colors and shiny pets are more likely, and even animals you didn't unlock yet can be inside.`},
 	{"🏡", "More than one pet", "The stable", `**One pet is at home.** That's the one you feed, walk and play with.
@@ -98,7 +102,9 @@ A good day is one on which it's not very hungry or sad.
 	{"💞", "Friends and visits", "What you can do together", `«mypet visit @friend» Your pet visits a friend, every 12 hours. Both pets get happier, and you both get 5 coins.
 
 **Help a friend:** «mypet feed @friend»
-Playing and cuddling work too. The one who helps the most is the best friend of that pet.
+Playing and cuddling work too, and you get the coins for it.
+
+**Best friend:** that's the friend who fed, played with and cuddled the pet most often. It stands in the message of the pet, and the owner doesn't count.
 
 **See the pet of somebody:** «mypet @friend»`},
 	{"🪺", "Eggs with two parents", "How two pets have babies", `**1.** Both pets are adults and meet on 7 different days: «mypet visit @friend»
