@@ -195,9 +195,15 @@ func TestForm(t *testing.T) {
 		t.Fatalf("%+v %v", payload, err)
 	}
 	second, _ := r.NextPart()
-	data, _ := io.ReadAll(second)
+	data, err := io.ReadAll(second)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if second.FormName() != "files[0]" || second.FileName() != pictureName || string(data) != "picture" {
 		t.Fatal(second.Header, string(data))
+	}
+	if _, err := r.NextPart(); err != io.EOF { // without the end Discord takes it for an empty message
+		t.Fatal("the form has no end:", err)
 	}
 }
 
