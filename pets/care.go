@@ -333,7 +333,7 @@ func show(guildID int64, p *Pet, conf *Config, now time.Time, news string) (*car
 		rows = append(rows, "**Coins:** "+coins(mine[coinsKey]))
 	}
 	if friend != 0 {
-		rows = append(rows, "**Best friend:** "+mention(friend))
+		rows = append(rows, "**Best friend:** "+mention(friend)+"\n-# Helped the most by feeding, playing and cuddling")
 	}
 
 	c := &card{Embed: &discordgo.MessageEmbed{Title: title, Description: strings.Join(rows, commands.RowGap)}, Buttons: buttons(p)}

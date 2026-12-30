@@ -111,7 +111,7 @@ type look struct {
 func paint(l look, guests ...look) *canvas {
 	c := newCanvas(sceneWidth, sceneHeight, pixel)
 	c.place(l)
-	c.calm(sceneWidth / 2)
+	c.calm()
 	if l.Effect == "disco" {
 		c.disco()
 	}
@@ -147,7 +147,7 @@ func paintAll(looks []look, hour int, s season) *canvas {
 	const w, h, perRow = 128, 84, 6
 	c := newCanvas(w, h, 6)
 	c.garden(toneAt(hour), s, false)
-	c.calm(-100)
+	c.calm()
 	rows := (len(looks) + perRow - 1) / perRow
 	for row := rows - 1; row >= 0; row-- {
 		line := looks[row*perRow : min((row+1)*perRow, len(looks))]

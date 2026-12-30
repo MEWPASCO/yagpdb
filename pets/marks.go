@@ -118,8 +118,9 @@ func paintDex(mine things) *canvas {
 	return c
 }
 
-// calm takes the background back, most of all behind the pet, so that nobody has to search for it.
-func (c *canvas) calm(x int) {
+// calm takes the whole background back a bit, the same everywhere. The pets stand out with the light
+// line around them. Bright places also get darker, or light fur gets lost in them.
+func (c *canvas) calm() {
 	var sum [3]int
 	for i := 0; i < len(c.img.Pix); i += 4 {
 		for j := range sum {
@@ -127,20 +128,9 @@ func (c *canvas) calm(x int) {
 		}
 	}
 	n := c.w * c.h
-	// bright places also get darker, or light fur gets lost in them
 	haze := color.NRGBA{uint8(sum[0] / n), uint8(sum[1] / n), uint8(sum[2] / n), 255}
-	dim := min(max((light(haze)-95)/75, 0), 1)
-	for py := range c.h {
-		for px := range c.w {
-			dx, dy := px-x, (py-c.h+13)*5/4
-			much, dark := .22, .23*dim
-			if d := dx*dx + dy*dy; d < 290 || d < 420 && (px+py)%2 == 0 {
-				much, dark = .3, .26*dim
-			}
-			c.shade(px, py, 1, 1, haze, much)
-			c.shade(px, py, 1, 1, rgb(0x24304E), dark)
-		}
-	}
+	c.shade(0, 0, c.w, c.h, haze, .24)
+	c.shade(0, 0, c.w, c.h, rgb(0x24304E), .24*min(max((light(haze)-95)/75, 0), 1))
 }
 
 // rim is a thin light line around a pet, like on a sticker.
