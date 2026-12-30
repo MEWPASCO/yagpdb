@@ -117,12 +117,13 @@ func takeWild(guildID, id, userID int64, now time.Time) (*card, error) {
 		if err != nil {
 			return err
 		}
-		used, everybody := map[string]bool{}, all
+		used, err := usedNames(tx, guildID, 0)
+		if err != nil {
+			return err
+		}
+		everybody := all
 		if home != nil {
 			everybody = append([]*Pet{home}, all...)
-		}
-		for _, x := range everybody {
-			used[strings.ToLower(x.Name)] = true
 		}
 		if small := stillGrowing(everybody); small != nil {
 			return refusal(fmt.Sprintf("**%s** is still growing up and wants you for itself. You can take a wild egg once it's an adult.", small.Name))
@@ -159,7 +160,7 @@ func takeWild(guildID, id, userID int64, now time.Time) (*card, error) {
 	if atHome {
 		where = "It's at home already, see it with `mypet`."
 	}
-	rows := []string{mention(userID) + " took the egg home and called it **" + p.Name + "**.", where, "-# Another name: `mypet rename Luna`, when it's at home"}
+	rows := []string{mention(userID) + " took the egg home and called it **" + p.Name + "**.", where, "-# Want another name? `mypet rename` and your idea, when it's at home"}
 	if news := did(guildID, userID, now.In(conf.location()), "wild"); news != "" {
 		rows = append(rows, news)
 	}

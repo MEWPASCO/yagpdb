@@ -20,8 +20,8 @@ type page struct{ emoji, title, short, text string }
 
 const guideIntro = `Everybody can have a little pet here. It starts as an egg, grows up with you, and **it never dies**. If you are away for a while it only gets hungry and misses you.
 
-**Get your egg:** «mypet adopt Luna»
-You choose the name. What hatches is a surprise!
+**Get your egg:** press **Get my egg** below, or «mypet adopt»
+It asks you for a name. What hatches is a surprise!
 
 **See your pet:** «mypet»
 The buttons under it do the most important things.
@@ -29,19 +29,21 @@ The buttons under it do the most important things.
 **Want to know more?** Pick a topic below. Only you can see it.`
 
 var guidePages = []page{
-	{"🥚", "Your first pet", "How to get your egg", `**Get your egg:** «mypet adopt Luna»
-You only choose the name. Everything else is a surprise!
+	{"🥚", "Your first pet", "How to get your egg", `**Get your egg:** «mypet adopt»
+Press the button, then it asks you for a name. No idea? Leave it empty and you get one. Everything else is a surprise!
 
 **See it:** «mypet»
 
-**Another name:** «mypet rename Mochi»
+**Another name:** «mypet rename» and your idea behind it. Every name is there only once, so nobody mixes them up.
 
 -# You can adopt when you have no pet, once every 7 days. More pets come from wild eggs and from two parents.`},
 	{"🐣", "Hatching", "How long an egg takes", `An egg takes **8 to 24 hours**, and nobody knows exactly how long.
 
 **Look at it now and then:** it gives you hints. First it's quiet, then it wobbles, then something is tapping, and then it wobbles like crazy!
 
-**Make it faster:** press **Keep warm**, once an hour. Your friends can do that too.`},
+**Make it faster:** press **Keep warm**, once an hour. Your friends can do that too. Chatting on the server warms it as well.
+
+**You get a ping** when it hatches and when it grows up, and the picture changes on its own.`},
 	{"🎲", "What can hatch", "Animals, colors, patterns and shiny pets", `**Animals:** dog, cat, wolf, fox, bunny, dragon and penguin
 **To unlock:** duck, owl, axolotl, robot and unicorn
 
@@ -64,6 +66,8 @@ It also changes what your pet says.`},
 
 You get a few coins every time.
 
+**Chatting feeds it too,** a little bit for every active minute, up to an hour a day. If you're here a lot, it looks after itself.
+
 A full bowl lasts about 5 days. **Your pet never dies.** If nobody comes, it gets hungry and sad and stops growing until you're back.
 
 **At night** pets sleep, from 23 to 7. Feeding still works.`},
@@ -85,7 +89,7 @@ A good day is one on which it's not very hungry or sad.
 **Up to 4 others sleep in the stable.** Time stands still for them: they don't get hungry, and they don't grow. Only eggs keep going.
 
 «mypet stable» Shows who is there
-«mypet stable Luna» Brings Luna home, the other one goes to sleep
+«mypet stable» and a name: brings that one home, the other one goes to sleep
 
 **Shared by all your pets:** coins, clothes, places, tricks, goals and the collection
 **Every pet has its own:** age, color, pattern, character and family
@@ -248,7 +252,7 @@ func guideCard(prefix string, all []page) *card {
 	return &card{
 		Embed: reply("🐾\u2002How pets work", guideFill(guideIntro, prefix)),
 		Buttons: []discordgo.TopLevelComponent{guideMenu("guide", -1, all), discordgo.ActionsRow{Components: []discordgo.InteractiveComponent{
-			button("Start reading", "📖", buttonPrefix+"read:0"),
+			adoptButton(), button("Start reading", "📖", buttonPrefix+"read:0"),
 			button("Quests", "📜", buttonPrefix+"quests:0"), button("Goals", "🏆", buttonPrefix+"goals:0"), button("Shop", "🛍️", buttonPrefix+"shop:0"),
 		}}},
 	}

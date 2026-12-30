@@ -123,18 +123,6 @@ func familyOf(a, b *Pet) string {
 	return strings.Join(out, "|")
 }
 
-var babyNames = []string{"Pebble", "Biscuit", "Button", "Noodle", "Peanut", "Pickle", "Sprout", "Muffin", "Bean", "Waffle"}
-
-// freeName is one the member doesn't use yet.
-func freeName(r *rand.Rand, used map[string]bool) (name string) {
-	for _, i := range r.Perm(len(babyNames)) {
-		if name = babyNames[i]; !used[strings.ToLower(name)] {
-			break
-		}
-	}
-	return name
-}
-
 // egg lays one egg for a member. used are the names of the other pets.
 func egg(r *rand.Rand, a, b *Pet, ownerID int64, used map[string]bool, now time.Time) *Pet {
 	kind := []string{a.Kind, b.Kind}[r.Intn(2)]
@@ -266,7 +254,9 @@ func restLeft(mine things, today int) int {
 
 // canNest says why two pets can't have an egg, nil if they can. It returns the names in use.
 func canNest(db queryer, guildID int64, a, b *Pet, today int) (used map[string]bool, err error) {
-	used = map[string]bool{}
+	if used, err = usedNames(db, guildID, 0); err != nil {
+		return nil, err
+	}
 	for _, p := range []*Pet{a, b} {
 		if p.Stage() < Adult {
 			return nil, refusal("**" + p.Name + "** is too young for that. Both pets have to be adults.")
@@ -293,10 +283,6 @@ func canNest(db queryer, guildID int64, a, b *Pet, today int) (used map[string]b
 		}
 		if len(all) >= stableSize {
 			return nil, refusal("The stable of " + mention(p.OwnerID) + " is full, there is no room for an egg.")
-		}
-		used[strings.ToLower(p.Name)] = true
-		for _, x := range all {
-			used[strings.ToLower(x.Name)] = true
 		}
 	}
 	return used, nil

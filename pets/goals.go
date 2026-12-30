@@ -597,6 +597,9 @@ const (
 	activeCoin = 10 // minutes for one coin
 
 	activeGrowth = 3 // hours the own pet grows on top, for every active day
+
+	activeFood = .5       // for the own pet, every active minute. An hour a day is more than it needs
+	activeWarm = 5.0 / 60 // hours for an egg
 )
 
 func wasActive(guildID, userID int64, local time.Time) error {
@@ -605,6 +608,11 @@ func wasActive(guildID, userID int64, local time.Time) error {
 		return err
 	}
 	if err := addThing(common.PQ, guildID, userID, statKey+"minutes", 1); err != nil {
+		return err
+	}
+	if _, err := common.PQ.Exec(`UPDATE pets SET food = CASE WHEN growth < $5 THEN food ELSE LEAST(food + $3, 100) END,
+		joy = CASE WHEN growth < $5 THEN joy ELSE LEAST(joy + $3, 100) END,
+		growth = CASE WHEN growth < $5 THEN growth + $4 ELSE growth END WHERE guild_id = $1 AND owner_id = $2`, guildID, userID, activeFood, activeWarm, eggHours); err != nil {
 		return err
 	}
 	if n%activeCoin == 0 {
