@@ -100,3 +100,20 @@ func TestNameWindow(t *testing.T) {
 		}
 	}
 }
+
+func TestFeeling(t *testing.T) {
+	p := newPet(5, "Pip", "fox", "orange", start)
+	for _, m := range []Mood{Fine, Happy, Hungry, Sad, Asleep} {
+		if p.feeling(m) == "" {
+			t.Error("no words for a mood", m)
+		}
+	}
+	p.Food = 5
+	if a, b := p.feeling(Asleep), p.feeling(Happy); a == "😴 Asleep" || a == b {
+		t.Error(a, b)
+	}
+	p.trick = "Backflip"
+	if !strings.Contains(p.feeling(Happy), "Backflip") {
+		t.Error("the trick has no name")
+	}
+}

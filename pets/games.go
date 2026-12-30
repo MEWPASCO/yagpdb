@@ -350,7 +350,7 @@ func train(guildID, userID int64, now time.Time) (*card, error) {
 			text = fmt.Sprintf("**%s** is learning **%s**. %s (%d/%d)", p.Name, t.Name, []string{"It looks at you like you're crazy.", "Almost! Almost.", "It wants a snack first.", "That was something. Not this trick, but something."}[rand.Intn(4)], n, t.need)
 			return set(tx, guildID, userID, "training", n)
 		}
-		p.stunt, p.stuntPlace = t.effect, t.place
+		p.stunt, p.stuntPlace, p.trick = t.effect, t.place, t.Name
 		text = fmt.Sprintf("🎓 **%s** learned a new trick: **%s**! Show it with `mypet trick %s`.", p.Name, t.Name, t.Key)
 		if err := set(tx, guildID, userID, "training", 0); err != nil {
 			return err
@@ -373,7 +373,7 @@ func perform(guildID, userID int64, t *Trick, now time.Time) (*card, error) {
 		if mine[trickKey+t.Key] == 0 {
 			return refusal(fmt.Sprintf("%s doesn't know **%s** yet. Train with `mypet trick`!", p.Name, t.Name))
 		}
-		p.stunt, p.stuntPlace = t.effect, t.place
+		p.stunt, p.stuntPlace, p.trick = t.effect, t.place, t.Name
 		text = strings.ReplaceAll(t.texts[rand.Intn(len(t.texts))], "{pet}", "**"+p.Name+"**")
 		return nil
 	})

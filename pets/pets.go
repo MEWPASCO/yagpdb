@@ -301,6 +301,7 @@ type Pet struct {
 
 	homeNews          string // what just happened on its own, not saved
 	stunt, stuntPlace string // the trick it shows right now, not saved
+	trick             string // and its name
 }
 
 func newPet(ownerID int64, name, kind, color string, now time.Time) *Pet {

@@ -188,6 +188,24 @@ var moodTexts = map[Mood][]string{
 
 var walkTexts = []string{"{pet} is out exploring.", "{pet} follows a very interesting smell.", "{pet} met a squirrel. This may take a while."}
 
+// feeling says in words what the picture shows, so nobody has to guess.
+func (p *Pet) feeling(m Mood) string {
+	switch {
+	case p.trick != "":
+		return "🎓 Showing a trick: " + p.trick
+	case p.Walking:
+		return "🐾 Out for a walk"
+	case m == Asleep && p.Food < low:
+		return "😴 Asleep, with an empty tummy"
+	case m == Asleep && p.Joy < low:
+		return "😴 Asleep, and a bit lonely"
+	}
+	return map[Mood]string{
+		Happy: "💜 Happy", Fine: "🙂 Doing fine", Asleep: "😴 Asleep",
+		Hungry: "🍖 Hungry, feed it", Sad: "💔 Lonely, play or cuddle",
+	}[m]
+}
+
 func bar(v float64) string {
 	n := int(math.Round(v / 10))
 	return strings.Repeat("▰", n) + strings.Repeat("▱", 10-n) + fmt.Sprintf(" %d%%", int(math.Round(v)))
@@ -288,7 +306,7 @@ func show(guildID int64, p *Pet, conf *Config, now time.Time, news string) (*car
 		if p.Walking {
 			news += fmt.Sprintf("\n**Back:** <t:%d:R>", p.WalkUntil.Unix())
 		}
-		rows = append(rows, news, "**Food:** "+bar(p.Food)+"\n**Mood:** "+bar(p.Joy))
+		rows = append(rows, news, "**Feeling:** "+p.feeling(mood)+"\n**Food:** "+bar(p.Food)+"\n**Mood:** "+bar(p.Joy))
 		age := "**Stage:** " + stage.String()
 		switch {
 		case stage == Legend:
