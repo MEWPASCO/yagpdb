@@ -127,15 +127,18 @@ func (c *canvas) calm(x int) {
 		}
 	}
 	n := c.w * c.h
+	// bright places also get darker, or light fur gets lost in them
 	haze := color.NRGBA{uint8(sum[0] / n), uint8(sum[1] / n), uint8(sum[2] / n), 255}
+	dim := min(max((light(haze)-95)/75, 0), 1)
 	for py := range c.h {
 		for px := range c.w {
 			dx, dy := px-x, (py-c.h+13)*5/4
-			much := .2
+			much, dark := .22, .23*dim
 			if d := dx*dx + dy*dy; d < 290 || d < 420 && (px+py)%2 == 0 {
-				much = .33
+				much, dark = .3, .26*dim
 			}
 			c.shade(px, py, 1, 1, haze, much)
+			c.shade(px, py, 1, 1, rgb(0x24304E), dark)
 		}
 	}
 }

@@ -265,6 +265,7 @@ func paintCatch(l look, f *Fish) *canvas {
 	l.Place, l.Effect = "beach", ""
 	c := newCanvas(sceneWidth, sceneHeight, pixel)
 	c.beach(toneAt(l.Hour))
+	c.calm(30)
 	c.pet(30, ground, l)
 	c.stamp(37, 23, rodArt, colors{'k': rgb(0x6A4631), 'l': rgb(0xE8ECF8)})
 	if f.junk {

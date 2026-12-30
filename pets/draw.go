@@ -134,7 +134,9 @@ func paint(l look, guests ...look) *canvas {
 		case "jump", "fly":
 			high -= 8
 		}
-		c.bubble(at, high, l)
+		if l.Effect != "side" { // there it rolls
+			c.bubble(at, high, l)
+		}
 	}
 	c.effect(x, ground, l)
 	return c
@@ -381,6 +383,20 @@ const thought = `
 .##........
 #..........`
 
+// a broken heart
+const lonely = `
+..#######..
+.#-------#.
+#--bb-bb--#
+#-bbb-bbb-#
+#-bb-bbbb-#
+#--bbb-b--#
+#---bb----#
+.#-------#.
+..#######..
+.##........
+#..........`
+
 func (c *canvas) bubble(x, y int, l look) {
 	if l.Stage == Egg {
 		return
@@ -390,6 +406,8 @@ func (c *canvas) bubble(x, y int, l look) {
 		c.stamp(x+2, y+5, heart, colors{'#': rgb(0xF0587C), '+': rgb(0xFFB0C2)})
 	case Asleep:
 		c.stamp(x, y+4, zzz, colors{'#': rgb(0xFFFFFF)})
+	case Sad:
+		c.stamp(x-1, y-2, lonely, colors{'#': rgb(0x3A2A40), '-': rgb(0xFFFFFF), 'b': rgb(0x5C7FC4)})
 	case Hungry:
 		c.stamp(x-1, y-2, thought, colors{'#': rgb(0x3A2A40), '-': rgb(0xFFFFFF), 'm': rgb(0xC0623F), 'b': rgb(0x8A3F2A), 'w': rgb(0xE8D9C0)})
 	}
