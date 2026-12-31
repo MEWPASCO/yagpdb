@@ -17,6 +17,7 @@ import (
 	"github.com/botlabs-gg/yagpdb/v2/twitch"
 	"github.com/botlabs-gg/yagpdb/v2/voiceroles"
 	"github.com/botlabs-gg/yagpdb/v2/web/discorddata"
+	"github.com/botlabs-gg/yagpdb/v2/wrapped" // AVARIA
 
 	// Core yagpdb packages
 
@@ -118,6 +119,7 @@ func main() {
 	dashlayout.RegisterPlugin()    // AVARIA
 	birthdays.RegisterPlugin()     // AVARIA
 	pets.RegisterPlugin()          // AVARIA
+	wrapped.RegisterPlugin()       // AVARIA
 
 	// Register confusables replacer
 	confusables.Init()
