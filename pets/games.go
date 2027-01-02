@@ -360,7 +360,7 @@ func train(guildID, userID int64, now time.Time) (*card, error) {
 	if err != nil {
 		return nil, err
 	}
-	return showOwn(guildID, p, conf, now, join(text, did(guildID, userID, now.In(conf.location()), "train")))
+	return showOwn(guildID, userID, p, conf, now, join(text, did(guildID, userID, now.In(conf.location()), "train")))
 }
 
 func perform(guildID, userID int64, t *Trick, now time.Time) (*card, error) {
@@ -380,7 +380,7 @@ func perform(guildID, userID int64, t *Trick, now time.Time) (*card, error) {
 	if err != nil {
 		return nil, err
 	}
-	return showOwn(guildID, p, conf, now, text)
+	return showOwn(guildID, userID, p, conf, now, text)
 }
 
 func trickList() string {
@@ -448,7 +448,7 @@ func drink(guildID, userID int64, it *Item, now time.Time) (*card, error) {
 		return nil, err
 	}
 	text := "🧪 " + strings.ReplaceAll(potionTexts[it.Key], "{pet}", "**"+p.Name+"**")
-	return showOwn(guildID, p, conf, now, join(text, did(guildID, userID, now.In(conf.location()), "potion")))
+	return showOwn(guildID, userID, p, conf, now, join(text, did(guildID, userID, now.In(conf.location()), "potion")))
 }
 
 // Blessings: only a legend can do that
@@ -492,5 +492,5 @@ func bless(guildID, userID, friendID int64, now time.Time) (*card, error) {
 	}
 	news := join(fmt.Sprintf("🕊️ The legend **%s** blessed **%s**! It's full, happy, a bit more grown up and got %s.", legend.Name, friend.Name, coins(10)),
 		did(guildID, userID, local, "bless"))
-	return showOwn(guildID, friend, conf, now, news)
+	return showOwn(guildID, userID, friend, conf, now, news)
 }

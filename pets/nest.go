@@ -465,7 +465,7 @@ func birthColor(guildID, ownerID, userID int64, now time.Time) (*card, error) {
 	if err != nil {
 		return nil, err
 	}
-	return showOwn(guildID, p, conf, now, "**"+p.Name+"** looks like on its first day again.")
+	return showOwn(guildID, userID, p, conf, now, "**"+p.Name+"** looks like on its first day again.")
 }
 
 func familyText(p *Pet) string {

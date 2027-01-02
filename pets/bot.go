@@ -391,12 +391,13 @@ func clicked(guildID, ownerID, userID int64, a *action, now time.Time) (*card, e
 	if err != nil {
 		return nil, err
 	}
-	return showOwn(guildID, p, conf, now, news)
+	return showOwn(guildID, userID, p, conf, now, news)
 }
 
-// showOwn also tells about growing up. For the server pet that's a post of its own.
-func showOwn(guildID int64, p *Pet, conf *Config, now time.Time, news string) (*card, error) {
-	if p.OwnerID != 0 {
+// showOwn also tells the owner about growing up. If somebody else looks, the news and the ping
+// still wait for the owner. For the server pet that's a post of its own.
+func showOwn(guildID, viewerID int64, p *Pet, conf *Config, now time.Time, news string) (*card, error) {
+	if p.OwnerID != 0 && p.OwnerID == viewerID {
 		news = strings.TrimSpace(takeNews(guildID, p.OwnerID) + "\n\n" + news)
 		grew, err := growthNews(guildID, p)
 		if err != nil {
