@@ -555,7 +555,7 @@ func startWalk(guildID, ownerID, userID int64, now time.Time) (*card, error) {
 	if err != nil {
 		return nil, err
 	}
-	return showOwn(guildID, p, conf, now, join("**"+p.Name+"** is off for a walk. Who knows what it brings home?", did(guildID, userID, now.In(conf.location()), "walk")))
+	return showOwn(guildID, userID, p, conf, now, join("**"+p.Name+"** is off for a walk. Who knows what it brings home?", did(guildID, userID, now.In(conf.location()), "walk")))
 }
 
 // A lucky egg: the first pet of a member can hatch in a special color, in a season more often.

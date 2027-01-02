@@ -219,7 +219,7 @@ func view(data *dcmd.Data, ownerID int64) (any, error) {
 			return nil, err
 		}
 	}
-	return finish(showOwn(guildID, p, conf, now, news))
+	return finish(showOwn(guildID, data.Author.ID, p, conf, now, news))
 }
 
 func target(data *dcmd.Data) int64 {
@@ -314,7 +314,7 @@ func change(data *dcmd.Data, ownerID int64, f func(p *Pet, mine things) (string,
 	for _, more := range after {
 		news = join(news, more())
 	}
-	return finish(showOwn(guildID, p, conf, now, news))
+	return finish(showOwn(guildID, data.Author.ID, p, conf, now, news))
 }
 
 // retro is a secret.

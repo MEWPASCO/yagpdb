@@ -209,7 +209,7 @@ func swap(guildID, userID int64, name string, now time.Time) (*card, error) {
 	if err != nil {
 		return nil, err
 	}
-	return showOwn(guildID, p, conf, now, "🏡 **"+p.Name+"** is back home and very excited!")
+	return showOwn(guildID, userID, p, conf, now, "🏡 **"+p.Name+"** is back home and very excited!")
 }
 
 func stableCard(guildID, userID int64, now time.Time) (*card, error) {
