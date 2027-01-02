@@ -29,7 +29,10 @@ func (p *Plugin) BotInit() {
 	eventsystem.AddHandlerAsyncLastLegacy(p, handleLive, eventsystem.EventMessageCreate, eventsystem.EventMessageUpdate)
 }
 
-func (p *Plugin) LateBotInit() { go runLoop() }
+func (p *Plugin) LateBotInit() {
+	go runLoop()
+	go tidyOld()
+}
 
 // Chatting feeds the server pet
 
@@ -232,6 +235,12 @@ func handleButton(evt *eventsystem.EventData) {
 	key, ownerID, ok := parseButton(id)
 	if !ok || asked && key != "adopt" {
 		return
+	}
+
+	if ic.Message != nil {
+		if _, owner := shape(ic.Message.Components); owner == ic.Member.User.ID {
+			go seen(ic.GuildID, owner)
+		}
 	}
 
 	log := logger.WithField("guild", ic.GuildID)

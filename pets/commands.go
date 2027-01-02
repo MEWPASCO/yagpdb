@@ -24,6 +24,7 @@ func (p *Plugin) AddCommands() {
 			cmd.CmdCategory = commands.CategoryFun
 			cmd.DefaultEnabled = true
 			cmd.Plugin = p
+			cmd.RunFunc = noticeOwner(cmd.RunFunc)
 			commands.AddContainerCommand(container, cmd)
 		}
 		commands.RegisterSlashCommandsContainer(container, true, func(gs *dstate.GuildSet) ([]int64, error) { return nil, nil })
@@ -40,6 +41,19 @@ func (p *Plugin) AddCommands() {
 	add("Your own little pet", "mypet", own)
 	add("Eggs with two parents, the family of your pet and your collection", "nest", []*commands.YAGCommand{cmdNest, cmdNestEgg, cmdNestDex})
 	commands.AddRootCommands(p, cmdList)
+}
+
+// noticeOwner notices when somebody gets to see the own pet, then a ping about it did its job.
+func noticeOwner(run dcmd.RunFunc) dcmd.RunFunc {
+	return func(data *dcmd.Data) (any, error) {
+		answer, err := run(data)
+		if m, ok := answer.(*discordgo.MessageSend); ok && err == nil {
+			if _, owner := shape(m.Components); owner != 0 && owner == data.Author.ID {
+				seen(data.GuildData.GS.ID, owner)
+			}
+		}
+		return answer, err
+	}
 }
 
 func reply(title, text string) *discordgo.MessageEmbed {

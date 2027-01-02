@@ -20,11 +20,11 @@ import (
 // owner when it hatched or grew up.
 
 const (
-	liveMessages = 3                  // per pet, older ones are only looked after when somebody clicks
-	liveTime     = 7 * 24 * time.Hour // how long a message is remembered
-	liveCalm     = 24 * time.Hour     // after that only hatching and walks change it
-	livePause    = time.Hour          // between two changes that aren't important
-	tellPause    = 10 * 60            // seconds, if telling didn't work
+	liveMessages = 3                    // per pet, there is only more than one if some are pinned
+	liveTime     = 365 * 24 * time.Hour // how long a message is remembered, the next one replaces it
+	liveCalm     = 24 * time.Hour       // after that only hatching and walks change it
+	livePause    = time.Hour            // between two changes that aren't important
+	tellPause    = 10 * 60              // seconds, if telling didn't work
 
 	tellFrom, tellTo = 9, 22 // nobody wants a ping at night
 )
@@ -93,6 +93,10 @@ func handleLive(evt *eventsystem.EventData) {
 	}
 	if err := remember(m.GuildID, ownerID, liveMessage{m.ChannelID, m.ID, time.Now(), s}); err != nil {
 		logger.WithError(err).WithField("guild", m.GuildID).Error("pets: couldn't remember a message")
+		return
+	}
+	if err := tidy(m.GuildID, ownerID); err != nil {
+		logger.WithError(err).WithField("guild", m.GuildID).Warn("pets: couldn't remove an older message")
 	}
 }
 
@@ -101,13 +105,6 @@ func remember(guildID, ownerID int64, m liveMessage) error {
 	err := common.RedisPool.Do(radix.FlatCmd(nil, "HSET", key, m.field(), fmt.Sprintf("%d %s", m.touched.Unix(), m.shape)))
 	if err == nil {
 		err = common.RedisPool.Do(radix.FlatCmd(nil, "EXPIRE", key, int(liveTime/time.Second)))
-	}
-	if err != nil {
-		return err
-	}
-	all, err := loadLive(guildID, ownerID)
-	for _, old := range all[min(len(all), liveMessages):] {
-		forgetLive(guildID, ownerID, old)
 	}
 	return err
 }
@@ -253,7 +250,15 @@ func refresh(guildID, ownerID int64, conf *Config, now time.Time, all []liveMess
 		return err
 	}
 	s, _ := shape(c.Buttons)
+	defer lockLive(guildID, ownerID)()
+	ping, err := loadPing(guildID, ownerID)
+	if err != nil {
+		return err
+	}
 	for _, m := range all {
+		if ping.short && ping.id == m.id { // it just shrank
+			continue
+		}
 		if err := c.edit(m.channelID, m.id); err != nil {
 			if goneForGood(err) {
 				forgetLive(guildID, ownerID, m)
@@ -312,6 +317,7 @@ func tellOwner(guildID, ownerID, channelID int64, conf *Config, now time.Time) e
 	if err != nil {
 		return err
 	}
+	hatched := p.Announced == Egg
 	grew, err := growthNews(guildID, p)
 	if err != nil || grew == "" {
 		return err
@@ -320,9 +326,9 @@ func tellOwner(guildID, ownerID, channelID int64, conf *Config, now time.Time) e
 	c, err := show(guildID, p, conf, now, news)
 	if err == nil {
 		m := c.message()
-		m.Content = mention(ownerID)
+		m.Content = pingText(ownerID, p.Name, hatched) // stays when somebody presses a button
 		m.AllowedMentions = discordgo.AllowedMentions{Users: []int64{ownerID}}
-		_, err = common.BotSession.ChannelMessageSendComplex(channelID, m)
+		err = postPing(guildID, ownerID, channelID, m)
 	}
 	if err != nil {
 		saveNews(guildID, ownerID, news) // then the owner sees it next time
