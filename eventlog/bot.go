@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"path"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/botlabs-gg/yagpdb/v2/bot"
@@ -112,12 +113,20 @@ func handleMessageUpdate(evt *eventsystem.EventData) (retry bool, err error) {
 	return false, nil
 }
 
+var skipped sync.Map
+
+// Skip keeps a message that the bot is about to delete itself out of the log.
+func Skip(messageID int64) {
+	skipped.Store(messageID, true)
+	time.AfterFunc(5*time.Minute, func() { skipped.Delete(messageID) })
+}
+
 func handleMessageDelete(evt *eventsystem.EventData) (retry bool, err error) {
 	if evt.Type == eventsystem.EventMessageDeleteBulk {
 		return handleBulkDelete(evt)
 	}
 	md := evt.MessageDelete()
-	if md.GuildID == 0 {
+	if _, ours := skipped.LoadAndDelete(md.ID); ours || md.GuildID == 0 {
 		return false, nil
 	}
 	conf := cachedConfig(md.GuildID)
